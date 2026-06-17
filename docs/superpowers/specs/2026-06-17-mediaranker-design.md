@@ -91,10 +91,15 @@ calibrate fast then stabilize):
    this user, lazily creating a `UserMediaStats` row (elo 1500, match_count
    0, not_experienced false) for any item the user hasn't rated yet.
 3. Bias selection toward low `match_count` items first (so the whole catalog
-   calibrates quickly) — take the lowest-match-count tier, pick a random
-   pivot from it, then pair it with whichever remaining eligible item has
-   the closest Elo rating.
+   calibrates quickly): find the minimum `match_count` among eligible items,
+   pick a random pivot from the items at that minimum, then pair it with
+   whichever *remaining* eligible item (regardless of its own match_count)
+   has the closest Elo rating to the pivot.
 4. Store the chosen pair in `ActiveSession.current_pair_item_ids`.
+5. If fewer than 2 eligible items exist for the current filters (e.g. an
+   empty or nearly-empty catalog, or every matching item is flagged
+   `not_experienced`), return a 404 with a message telling the user to
+   broaden their filters or import more items.
 
 ## 7. Submitting a Result
 
