@@ -26,6 +26,8 @@ app.include_router(ingest.router)
 
 @app.on_event("startup")
 def on_startup() -> None:
+    if not settings.jwt_secret or settings.jwt_secret == "dev-secret-change-me":
+        raise RuntimeError("JWT_SECRET must be set to a non-default value before starting the server")
     create_db_and_tables()
 
 
