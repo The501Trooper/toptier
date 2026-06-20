@@ -33,3 +33,14 @@ class MediaItemRead(BaseModel):
     source: MediaSource
     tags: list[str]
     created_at: datetime
+
+
+class MediaStatsUpdate(BaseModel):
+    not_experienced: bool | None = None
+
+
+class MediaStatsRead(BaseModel):
+    media_item_id: int
+    elo_rating: float
+    match_count: int
+    not_experienced: bool

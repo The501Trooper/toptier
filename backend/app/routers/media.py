@@ -3,8 +3,9 @@ from sqlmodel import Session, select
 
 from app.db import get_session
 from app.models import MediaItem, MediaSource, MediaType, User
-from app.schemas import MediaItemCreate, MediaItemRead
+from app.schemas import MediaItemCreate, MediaItemRead, MediaStatsRead, MediaStatsUpdate
 from app.security import get_current_user
+from app.stats import get_or_create_stats
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -55,3 +56,22 @@ def get_media_item(
     if not item:
         raise HTTPException(status_code=404, detail="Media item not found")
     return item
+
+
+@router.patch("/{item_id}/stats", response_model=MediaStatsRead)
+def update_media_stats(
+    item_id: int,
+    data: MediaStatsUpdate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(MediaItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Media item not found")
+    stats = get_or_create_stats(session, user.id, item_id)
+    if data.not_experienced is not None:
+        stats.not_experienced = data.not_experienced
+    session.add(stats)
+    session.commit()
+    session.refresh(stats)
+    return stats
