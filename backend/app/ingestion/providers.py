@@ -33,7 +33,8 @@ def lookup_omdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
 
 
 def lookup_tvdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
-    data = _safe_get(client, "https://api4.thetvdb.com/v4/search", {"query": title, "type": "series"})
+    headers = {"Authorization": f"Bearer {api_key}"}
+    data = _safe_get(client, "https://api4.thetvdb.com/v4/search", {"query": title, "type": "series"}, headers)
     if not data or not data.get("data"):
         return None
     result = data["data"][0]

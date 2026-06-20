@@ -5,7 +5,9 @@ from app.ingestion.providers import (
     lookup_omdb,
     lookup_openlibrary,
     lookup_rawg,
+    lookup_steamgriddb,
     lookup_tmdb,
+    lookup_tvdb,
 )
 
 
@@ -53,6 +55,30 @@ def test_lookup_openlibrary_returns_poster_only():
     with Client() as client:
         result = lookup_openlibrary(client, None, "Dune")
     assert result == {"poster_url": "https://covers.openlibrary.org/b/id/12345-L.jpg", "summary": None}
+
+
+@respx.mock
+def test_lookup_tvdb_returns_poster_and_summary():
+    respx.get("https://api4.thetvdb.com/v4/search").mock(
+        return_value=Response(200, json={"data": [{"image_url": "http://tvdb/poster.jpg", "overview": "A TV show."}]})
+    )
+    with Client() as client:
+        result = lookup_tvdb(client, "fake-key", "Breaking Bad")
+    assert result == {"poster_url": "http://tvdb/poster.jpg", "summary": "A TV show."}
+    assert respx.calls.last.request.headers["authorization"] == "Bearer fake-key"
+
+
+@respx.mock
+def test_lookup_steamgriddb_returns_poster():
+    respx.get("https://www.steamgriddb.com/api/v2/search/autocomplete/Portal 2").mock(
+        return_value=Response(200, json={"data": [{"id": 999}]})
+    )
+    respx.get("https://www.steamgriddb.com/api/v2/grids/game/999").mock(
+        return_value=Response(200, json={"data": [{"url": "http://grid/poster.jpg"}]})
+    )
+    with Client() as client:
+        result = lookup_steamgriddb(client, "fake-key", "Portal 2")
+    assert result == {"poster_url": "http://grid/poster.jpg", "summary": None}
 
 
 @respx.mock
