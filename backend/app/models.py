@@ -1,0 +1,60 @@
+from datetime import datetime
+from enum import Enum
+from typing import Optional
+
+from sqlalchemy import Column, JSON, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+class MediaType(str, Enum):
+    movie = "movie"
+    tv = "tv"
+    game = "game"
+    book = "book"
+
+
+class MediaSource(str, Enum):
+    manual = "manual"
+    plex = "plex"
+    steam = "steam"
+    trakt = "trakt"
+    file_import = "file_import"
+
+
+class User(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    username: str = Field(unique=True, index=True)
+    password_hash: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class MediaItem(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(index=True)
+    media_type: MediaType = Field(index=True)
+    poster_url: Optional[str] = None
+    summary: Optional[str] = None
+    source: MediaSource
+    tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    external_ids: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class UserMediaStats(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user_id", "media_item_id", name="uq_user_media"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    media_item_id: int = Field(foreign_key="mediaitem.id", index=True)
+    elo_rating: float = Field(default=1500.0)
+    match_count: int = Field(default=0)
+    not_experienced: bool = Field(default=False)
+
+
+class ActiveSession(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    media_type_filter: Optional[MediaType] = None
+    tag_filter: Optional[str] = None
+    current_pair_item_ids: Optional[list[int]] = Field(default=None, sa_column=Column(JSON))
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
