@@ -1,0 +1,18 @@
+[
+  {
+    "movie": {
+      "title": "The Matrix",
+      "overview": "A computer hacker learns about the true nature of reality.",
+      "genres": ["action", "sci-fi"],
+      "images": {"poster": {"full": "https://trakt.example/matrix/poster.jpg"}}
+    }
+  },
+  {
+    "show": {
+      "title": "The Wire",
+      "overview": "Baltimore's drug scene as seen through dealers and police.",
+      "genres": ["crime", "drama"],
+      "images": {"poster": {"full": "https://trakt.example/wire/poster.jpg"}}
+    }
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Inception",
+    "type": "movie",
+    "summary": "A thief who steals corporate secrets through dream-sharing is given a final task.",
+    "thumb": "https://plex.example/library/metadata/1/thumb",
+    "Genre": [{"tag": "Sci-Fi"}, {"tag": "Thriller"}]
+  },
+  {
+    "title": "Breaking Bad",
+    "type": "show",
+    "summary": "A chemistry teacher turns to manufacturing drugs.",
+    "thumb": "https://plex.example/library/metadata/2/thumb",
+    "Genre": [{"tag": "Crime"}, {"tag": "Drama"}]
+  }
+]
