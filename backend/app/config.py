@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 10080
     cors_origins: list[str] = ["http://localhost:5173"]
+    tmdb_api_key: str | None = None
+    omdb_api_key: str | None = None
+    tvdb_api_key: str | None = None
+    rawg_api_key: str | None = None
+    steamgriddb_api_key: str | None = None
 
     class Config:
         env_file = ".env"
