@@ -13,10 +13,14 @@ def upsert_media_item(session: Session, data: dict) -> MediaItem:
     ).first()
 
     if existing:
-        existing.summary = data.get("summary") or existing.summary
-        existing.poster_url = data.get("poster_url") or existing.poster_url
-        existing.tags = data.get("tags") or existing.tags
-        existing.external_ids = data.get("external_ids") or existing.external_ids
+        if data.get("summary") is not None:
+            existing.summary = data["summary"]
+        if data.get("poster_url") is not None:
+            existing.poster_url = data["poster_url"]
+        if data.get("tags") is not None:
+            existing.tags = data["tags"]
+        if data.get("external_ids") is not None:
+            existing.external_ids = data["external_ids"]
         session.add(existing)
         session.commit()
         session.refresh(existing)
