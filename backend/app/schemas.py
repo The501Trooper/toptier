@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.models import MediaSource, MediaType
+
 
 class UserCreate(BaseModel):
     username: str
@@ -11,4 +13,23 @@ class UserCreate(BaseModel):
 class UserRead(BaseModel):
     id: int
     username: str
+    created_at: datetime
+
+
+class MediaItemCreate(BaseModel):
+    title: str
+    media_type: MediaType
+    tags: list[str] = []
+    poster_url: str | None = None
+    summary: str | None = None
+
+
+class MediaItemRead(BaseModel):
+    id: int
+    title: str
+    media_type: MediaType
+    poster_url: str | None
+    summary: str | None
+    source: MediaSource
+    tags: list[str]
     created_at: datetime

@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import create_db_and_tables
-from app.routers import auth
+from app.routers import auth, media
 
 settings = get_settings()
 app = FastAPI(title="MediaRanker")
@@ -17,6 +17,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(media.router)
 
 
 @app.on_event("startup")
