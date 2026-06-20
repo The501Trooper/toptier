@@ -3,6 +3,6 @@
 
 <template>
   <div id="app-root">
-    <h1>MediaRanker</h1>
+    <router-view />
   </div>
 </template>

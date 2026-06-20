@@ -1,12 +1,17 @@
 // frontend/tests/App.spec.js
 import { mount } from '@vue/test-utils'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 
 import App from '../src/App.vue'
 
 describe('App', () => {
-  it('renders the app title', () => {
-    const wrapper = mount(App)
-    expect(wrapper.text()).toContain('MediaRanker')
+  it('renders the app root element', () => {
+    const router = createRouter({ history: createWebHashHistory(), routes: [] })
+    const wrapper = mount(App, {
+      global: { plugins: [router, createPinia()] },
+    })
+    expect(wrapper.find('#app-root').exists()).toBe(true)
   })
 })
