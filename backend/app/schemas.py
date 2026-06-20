@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -44,3 +45,20 @@ class MediaStatsRead(BaseModel):
     elo_rating: float
     match_count: int
     not_experienced: bool
+
+
+class MatchupRead(BaseModel):
+    media_type_filter: MediaType | None
+    tag_filter: str | None
+    items: list[MediaItemRead]
+
+
+class MatchupResultWinner(BaseModel):
+    result: Literal["winner"]
+    winner_id: int
+    loser_id: int
+
+
+class MatchupResultNotExperienced(BaseModel):
+    result: Literal["not_experienced"]
+    item_id: int
