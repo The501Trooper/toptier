@@ -29,6 +29,6 @@ def on_startup() -> None:
     create_db_and_tables()
 
 
-@app.get("/health")
+@app.get("/api/health")
 def health():
     return {"status": "ok"}
