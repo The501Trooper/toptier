@@ -1,0 +1,41 @@
+// frontend/tests/MatchupCard.spec.js
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import MatchupCard from '../src/components/MatchupCard.vue'
+
+const item = {
+  id: 1,
+  title: 'Dune',
+  media_type: 'movie',
+  poster_url: null,
+  summary: 'A desert planet.',
+  tags: ['scifi'],
+}
+
+describe('MatchupCard', () => {
+  it('emits pick with the item id when the card is clicked', async () => {
+    const wrapper = mount(MatchupCard, { props: { item } })
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('pick')).toEqual([[1]])
+  })
+
+  it('emits not-experienced when its button is clicked, without also emitting pick', async () => {
+    const wrapper = mount(MatchupCard, { props: { item } })
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('not-experienced')).toEqual([[1]])
+    expect(wrapper.emitted('pick')).toBeUndefined()
+  })
+
+  it('renders a placeholder when poster_url is missing', () => {
+    const wrapper = mount(MatchupCard, { props: { item } })
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('.poster-placeholder').text()).toBe('movie')
+  })
+
+  it('renders the poster image when poster_url is present', () => {
+    const withPoster = { ...item, poster_url: 'http://example/dune.jpg' }
+    const wrapper = mount(MatchupCard, { props: { item: withPoster } })
+    expect(wrapper.find('img').attributes('src')).toBe('http://example/dune.jpg')
+  })
+})
