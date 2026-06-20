@@ -62,3 +62,19 @@ class MatchupResultWinner(BaseModel):
 class MatchupResultNotExperienced(BaseModel):
     result: Literal["not_experienced"]
     item_id: int
+
+
+class LeaderboardEntry(BaseModel):
+    id: int
+    title: str
+    media_type: MediaType
+    poster_url: str | None
+    elo_rating: float
+    match_count: int
+    tier: str
+    tags: list[str]
+
+
+class LeaderboardRead(BaseModel):
+    ranked: list[LeaderboardEntry]
+    not_experienced: list[LeaderboardEntry]
