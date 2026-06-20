@@ -8,7 +8,13 @@ import App from '../src/App.vue'
 
 describe('App', () => {
   it('renders the app root element', () => {
-    const router = createRouter({ history: createWebHashHistory(), routes: [] })
+    const routes = [
+      { path: '/login', name: 'login', component: { template: '<div>Login</div>' }, meta: { public: true } },
+      { path: '/', name: 'matchup', component: { template: '<div>Matchup</div>' } },
+      { path: '/leaderboard', name: 'leaderboard', component: { template: '<div>Leaderboard</div>' } },
+      { path: '/import', name: 'import', component: { template: '<div>Import</div>' } },
+    ]
+    const router = createRouter({ history: createWebHashHistory(), routes })
     const wrapper = mount(App, {
       global: { plugins: [router, createPinia()] },
     })
