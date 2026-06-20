@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlmodel import Session
 
 from app.db import get_session
 from app.ingestion.connectors import run_plex_import, run_steam_import, run_trakt_import
-from app.models import User
+from app.ingestion.enrichment import enrich_missing_metadata_batch
+from app.ingestion.file_parser import parse_json_list, parse_txt_list, parse_yaml_list
+from app.ingestion.upsert import upsert_media_item
+from app.models import MediaSource, User
 from app.schemas import MediaItemRead
 from app.security import get_current_user
 
@@ -23,3 +26,34 @@ def ingest_steam(user: User = Depends(get_current_user), session: Session = Depe
 @router.post("/trakt", response_model=list[MediaItemRead])
 def ingest_trakt(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
     return run_trakt_import(session)
+
+
+@router.post("/file")
+async def ingest_file(
+    file: UploadFile,
+    default_media_type: str | None = Form(default=None),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    raw = await file.read()
+    filename = (file.filename or "").lower()
+
+    if filename.endswith(".json"):
+        rows, errors = parse_json_list(raw)
+    elif filename.endswith(".yaml") or filename.endswith(".yml"):
+        rows, errors = parse_yaml_list(raw)
+    elif filename.endswith(".txt"):
+        rows, errors = parse_txt_list(raw, default_media_type)
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported file type. Use .json, .yaml, or .txt")
+
+    items = [
+        upsert_media_item(session, {
+            "title": row["title"], "media_type": row["media_type"], "tags": row["tags"],
+            "source": MediaSource.file_import, "summary": None, "poster_url": None, "external_ids": None,
+        })
+        for row in rows
+    ]
+    enrich_missing_metadata_batch(session, items)
+
+    return {"imported": [item.id for item in items], "errors": errors}
