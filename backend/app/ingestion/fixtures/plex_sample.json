@@ -2,7 +2,7 @@
   {
     "title": "Inception",
     "type": "movie",
-    "summary": "A thief who steals corporate secrets through dream-sharing is given a final task.",
+    "summary": "A heist through dream-sharing layers to plant an idea in a target's mind.",
     "thumb": "https://plex.example/library/metadata/1/thumb",
     "Genre": [{"tag": "Sci-Fi"}, {"tag": "Thriller"}]
   },
