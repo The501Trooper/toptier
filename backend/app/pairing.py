@@ -17,10 +17,10 @@ def select_matchup(
     tag: str | None,
 ) -> tuple[int, int]:
     query = select(MediaItem)
-    if media_type:
+    if media_type is not None:
         query = query.where(MediaItem.media_type == media_type)
     candidates = session.exec(query).all()
-    if tag:
+    if tag is not None:
         candidates = [c for c in candidates if tag in c.tags]
 
     eligible = []
