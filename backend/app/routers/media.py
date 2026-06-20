@@ -33,7 +33,6 @@ def create_media_item(
 def list_media_items(
     media_type: MediaType | None = None,
     tag: str | None = None,
-    search: str | None = None,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
@@ -43,9 +42,6 @@ def list_media_items(
     items = session.exec(query).all()
     if tag:
         items = [i for i in items if tag in i.tags]
-    if search:
-        needle = search.lower()
-        items = [i for i in items if needle in i.title.lower()]
     return items
 
 
