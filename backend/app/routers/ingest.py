@@ -2,20 +2,27 @@ from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlmodel import Session
 
 from app.db import get_session
-from app.ingestion.connectors import run_plex_import, run_steam_import, run_trakt_import
+from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
 from app.ingestion.enrichment import enrich_missing_metadata_batch
 from app.ingestion.file_parser import parse_json_list, parse_txt_list, parse_yaml_list
 from app.ingestion.upsert import upsert_media_item
 from app.models import MediaSource, User
-from app.schemas import MediaItemRead
+from app.schemas import MediaItemRead, PlexImportRequest
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/ingest", tags=["ingest"])
 
 
 @router.post("/plex", response_model=list[MediaItemRead])
-def ingest_plex(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    return run_plex_import(session)
+def ingest_plex(
+    body: PlexImportRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    try:
+        return run_plex_import(session, user, body.section_keys)
+    except PlexNotConnectedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/steam", response_model=list[MediaItemRead])

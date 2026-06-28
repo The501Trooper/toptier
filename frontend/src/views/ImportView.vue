@@ -1,17 +1,91 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
+import * as plexApi from '../api/plex'
 
 const connectorStatus = ref('')
 const fileStatus = ref('')
 const manualStatus = ref('')
 
 const CONNECTORS = [
-  { name: 'plex', label: 'Plex', soon: false },
   { name: 'steam', label: 'Steam', soon: false },
   { name: 'trakt', label: 'Trakt', soon: true },
 ]
+
+const plexConnected = ref(false)
+const plexServerUrl = ref('')
+const plexForm = ref({ server_url: '', token: '' })
+const plexSections = ref([])
+const plexSelectedKeys = ref([])
+const plexStatus = ref('')
+const plexBusy = ref(false)
+
+async function loadPlexConnection() {
+  const { connected, server_url } = await plexApi.getConnection()
+  plexConnected.value = connected
+  plexServerUrl.value = server_url || ''
+  if (connected) {
+    await loadPlexSections()
+  }
+}
+
+async function loadPlexSections() {
+  try {
+    plexSections.value = await plexApi.getSections()
+  } catch (err) {
+    plexStatus.value = err.body?.detail || 'Failed to load Plex libraries.'
+  }
+}
+
+async function connectPlex() {
+  plexBusy.value = true
+  plexStatus.value = 'Connecting...'
+  try {
+    await plexApi.connect(plexForm.value.server_url, plexForm.value.token)
+    plexConnected.value = true
+    plexServerUrl.value = plexForm.value.server_url
+    plexForm.value = { server_url: '', token: '' }
+    plexStatus.value = ''
+    await loadPlexSections()
+  } catch (err) {
+    plexStatus.value = err.body?.detail || 'Failed to connect to Plex server.'
+  } finally {
+    plexBusy.value = false
+  }
+}
+
+async function disconnectPlex() {
+  plexBusy.value = true
+  try {
+    await plexApi.disconnect()
+    plexConnected.value = false
+    plexServerUrl.value = ''
+    plexSections.value = []
+    plexSelectedKeys.value = []
+    plexStatus.value = ''
+  } catch (err) {
+    plexStatus.value = err.body?.detail || 'Failed to disconnect.'
+  } finally {
+    plexBusy.value = false
+  }
+}
+
+async function importPlexSections() {
+  if (!plexSelectedKeys.value.length) return
+  plexBusy.value = true
+  plexStatus.value = 'Importing from Plex...'
+  try {
+    const items = await plexApi.importSections(plexSelectedKeys.value)
+    plexStatus.value = `Imported ${items.length} items from Plex.`
+  } catch (err) {
+    plexStatus.value = err.body?.detail || 'Failed to import from Plex.'
+  } finally {
+    plexBusy.value = false
+  }
+}
+
+onMounted(loadPlexConnection)
 
 async function runConnector(name) {
   connectorStatus.value = `Importing from ${name}...`
@@ -98,6 +172,35 @@ async function addManually(event) {
         <button type="submit" class="hidden-submit">Upload</button>
       </form>
       <p v-if="fileStatus" class="status">{{ fileStatus }}</p>
+    </section>
+
+    <section class="card">
+      <h3>Plex</h3>
+
+      <form v-if="!plexConnected" class="plex-connect-form" @submit.prevent="connectPlex">
+        <input v-model="plexForm.server_url" type="text" placeholder="Server URL (e.g. http://192.168.1.5:32400)" required />
+        <input v-model="plexForm.token" type="text" placeholder="X-Plex-Token" required />
+        <button type="submit" class="primary" :disabled="plexBusy">Connect</button>
+      </form>
+
+      <div v-else class="plex-connected">
+        <p class="plex-server">Connected to <code>{{ plexServerUrl }}</code></p>
+        <div v-if="plexSections.length" class="plex-sections">
+          <label v-for="section in plexSections" :key="section.key" class="plex-section">
+            <input type="checkbox" :value="section.key" v-model="plexSelectedKeys" />
+            {{ section.title }}
+          </label>
+        </div>
+        <p v-else class="status">No movie/show libraries found on this server.</p>
+        <div class="plex-actions">
+          <button type="button" class="primary" :disabled="plexBusy || !plexSelectedKeys.length" @click="importPlexSections">
+            Import selected
+          </button>
+          <button type="button" class="connect-button" :disabled="plexBusy" @click="disconnectPlex">Disconnect</button>
+        </div>
+      </div>
+
+      <p v-if="plexStatus" class="status">{{ plexStatus }}</p>
     </section>
 
     <section class="card">
@@ -208,6 +311,41 @@ header h2 {
 
 .hidden-submit {
   display: none;
+}
+
+.plex-connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plex-server {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+}
+
+.plex-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.plex-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.plex-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.plex-actions .primary {
+  flex: 1;
 }
 
 .connectors {

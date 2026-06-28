@@ -1,14 +1,20 @@
 import json
 from pathlib import Path
 
-from sqlmodel import Session
+import httpx
+from sqlmodel import Session, select
 
+from app.ingestion import plex_client
 from app.ingestion.enrichment import enrich_missing_metadata_batch
 from app.ingestion.mappers import map_plex_item, map_steam_item, map_trakt_item
 from app.ingestion.upsert import upsert_media_item
-from app.models import MediaItem
+from app.models import MediaItem, PlexConnection, User
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+
+class PlexNotConnectedError(Exception):
+    pass
 
 
 def _load_fixture(filename: str) -> list[dict]:
@@ -22,8 +28,21 @@ def _run_connector(session: Session, mapper, fixture_filename: str) -> list[Medi
     return items
 
 
-def run_plex_import(session: Session) -> list[MediaItem]:
-    return _run_connector(session, map_plex_item, "plex_sample.json")
+def run_plex_import(session: Session, user: User, section_keys: list[str]) -> list[MediaItem]:
+    connection = session.exec(select(PlexConnection).where(PlexConnection.user_id == user.id)).first()
+    if connection is None:
+        raise PlexNotConnectedError("No Plex connection saved for this user")
+
+    raw_items = []
+    with httpx.Client() as client:
+        for section_key in section_keys:
+            raw_items.extend(
+                plex_client.fetch_section_items(client, connection.server_url, connection.token, section_key)
+            )
+
+    items = [upsert_media_item(session, map_plex_item(raw)) for raw in raw_items]
+    enrich_missing_metadata_batch(session, items)
+    return items
 
 
 def run_steam_import(session: Session) -> list[MediaItem]:

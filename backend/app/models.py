@@ -51,6 +51,14 @@ class UserMediaStats(SQLModel, table=True):
     not_experienced: bool = Field(default=False)
 
 
+class PlexConnection(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    server_url: str
+    token: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class ActiveSession(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", unique=True, index=True)

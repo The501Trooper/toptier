@@ -3,8 +3,43 @@ import respx
 from httpx import Response
 
 
+def _connect_and_mock_plex(auth_client):
+    respx.get("https://plex.example:32400/identity").mock(return_value=Response(200, json={}))
+    auth_client.post(
+        "/api/integrations/plex/connection",
+        json={"server_url": "https://plex.example:32400", "token": "tok"},
+    )
+    respx.get("https://plex.example:32400/library/sections/1/all").mock(
+        return_value=Response(
+            200,
+            json={
+                "MediaContainer": {
+                    "Metadata": [
+                        {
+                            "title": "Inception",
+                            "type": "movie",
+                            "summary": "A heist within a dream.",
+                            "thumb": "/library/metadata/1/thumb",
+                            "Genre": [{"tag": "Sci-Fi"}, {"tag": "Thriller"}],
+                        },
+                        {
+                            "title": "Breaking Bad",
+                            "type": "show",
+                            "summary": "A chemistry teacher turns to manufacturing drugs.",
+                            "thumb": "/library/metadata/2/thumb",
+                            "Genre": [{"tag": "Crime"}, {"tag": "Drama"}],
+                        },
+                    ]
+                }
+            },
+        )
+    )
+
+
+@respx.mock
 def test_connectors_and_file_import_populate_catalog(auth_client):
-    plex_resp = auth_client.post("/api/ingest/plex")
+    _connect_and_mock_plex(auth_client)
+    plex_resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"]})
     assert plex_resp.status_code == 200
     assert len(plex_resp.json()) == 2
 
@@ -14,6 +49,7 @@ def test_connectors_and_file_import_populate_catalog(auth_client):
     trakt_resp = auth_client.post("/api/ingest/trakt")
     assert trakt_resp.status_code == 200
 
+    respx.get("https://openlibrary.org/search.json").mock(return_value=Response(200, json={"docs": []}))
     file_resp = auth_client.post(
         "/api/ingest/file",
         files={"file": ("list.json", b'[{"title": "Dune", "media_type": "book", "tags": ["scifi"]}]', "application/json")},
@@ -35,13 +71,14 @@ def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatc
     respx.get("https://api.themoviedb.org/3/search/movie").mock(
         return_value=Response(200, json={"results": [{"poster_path": "/wrong.jpg", "overview": "Wrong overview."}]})
     )
+    _connect_and_mock_plex(auth_client)
 
-    resp = auth_client.post("/api/ingest/plex")
+    resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"]})
     items = resp.json()
     inception = next(i for i in items if i["title"] == "Inception")
 
-    # Plex fixture already supplies a poster_url and summary, so the TMDb
-    # mock above must never be consulted for this item.
-    assert inception["poster_url"] == "https://plex.example/library/metadata/1/thumb"
+    # Plex already supplies a poster_url and summary, so the TMDb mock above
+    # must never be consulted for this item.
+    assert inception["poster_url"] == "https://plex.example:32400/library/metadata/1/thumb?X-Plex-Token=tok"
     assert "heist" in inception["summary"]
     get_settings.cache_clear()

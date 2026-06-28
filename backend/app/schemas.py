@@ -36,6 +36,26 @@ class MediaItemRead(BaseModel):
     created_at: datetime
 
 
+class PlexConnectionCreate(BaseModel):
+    server_url: str
+    token: str
+
+
+class PlexConnectionRead(BaseModel):
+    connected: bool
+    server_url: str | None = None
+
+
+class PlexSectionRead(BaseModel):
+    key: str
+    title: str
+    type: str
+
+
+class PlexImportRequest(BaseModel):
+    section_keys: list[str]
+
+
 class MediaStatsUpdate(BaseModel):
     not_experienced: bool | None = None
 
