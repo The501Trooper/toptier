@@ -36,6 +36,23 @@ class MediaItemRead(BaseModel):
     created_at: datetime
 
 
+class CollectionCreate(BaseModel):
+    name: str
+    media_type: MediaType
+
+
+class CollectionUpdate(BaseModel):
+    name: str
+
+
+class CollectionRead(BaseModel):
+    id: int
+    name: str
+    media_type: MediaType
+    item_count: int
+    created_at: datetime
+
+
 class PlexConnectionCreate(BaseModel):
     server_url: str
     token: str
