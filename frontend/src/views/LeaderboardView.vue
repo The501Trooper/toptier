@@ -1,13 +1,35 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { get, patch } from '../api/client'
-import TierBadge from '../components/TierBadge.vue'
+import LeaderboardListRow from '../components/LeaderboardListRow.vue'
+import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
+import TagFilterChip from '../components/TagFilterChip.vue'
+
+const MEDIA_TYPE_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: 'movie', label: 'Movies' },
+  { value: 'tv', label: 'TV' },
+  { value: 'game', label: 'Games' },
+  { value: 'book', label: 'Books' },
+]
+
+const TIER_ORDER = ['S', 'A', 'B', 'C']
 
 const ranked = ref([])
 const notExperienced = ref([])
 const mediaType = ref('')
-const tag = ref('')
+const tag = ref(null)
+const view = ref('tiers')
+const notExperiencedExpanded = ref(false)
+
+const tierGroups = computed(() =>
+  TIER_ORDER.map((tierLetter) => ({
+    tierLetter,
+    entries: ranked.value.filter((entry) => entry.tier === tierLetter),
+  })).filter((group) => group.entries.length > 0),
+)
 
 async function load() {
   const params = new URLSearchParams()
@@ -36,51 +58,133 @@ onMounted(load)
 
 <template>
   <div class="leaderboard-view">
-    <form class="filters" @submit.prevent="load">
-      <select v-model="mediaType">
-        <option value="">All types</option>
-        <option value="movie">Movie</option>
-        <option value="tv">TV</option>
-        <option value="game">Game</option>
-        <option value="book">Book</option>
-      </select>
-      <input v-model="tag" type="text" placeholder="Filter by tag" />
-      <button type="submit">Apply filters</button>
+    <header class="header-bar">
+      <h2>Leaderboard</h2>
+      <SegmentedControl v-model="mediaType" :options="MEDIA_TYPE_OPTIONS" @update:model-value="load" />
+      <TagFilterChip :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
+      <div class="view-toggle">
+        <button type="button" value="tiers" :class="{ active: view === 'tiers' }" @click="view = 'tiers'">
+          Tiers
+        </button>
+        <button type="button" value="list" :class="{ active: view === 'list' }" @click="view = 'list'">
+          List
+        </button>
+      </div>
       <a :href="exportUrl('markdown')" download>Export Markdown</a>
       <a :href="exportUrl('json')" download>Export JSON</a>
-    </form>
+    </header>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Rank</th>
-          <th>Poster</th>
-          <th>Title</th>
-          <th>Elo</th>
-          <th>Tier</th>
-          <th>Matches</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(entry, index) in ranked" :key="entry.id">
-          <td>{{ index + 1 }}</td>
-          <td><img v-if="entry.poster_url" :src="entry.poster_url" :alt="entry.title" width="40" /></td>
-          <td>{{ entry.title }}</td>
-          <td>{{ Math.round(entry.elo_rating) }}</td>
-          <td><TierBadge :tier="entry.tier" /></td>
-          <td>{{ entry.match_count }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="view === 'tiers'" class="tier-rows">
+      <LeaderboardTierRow
+        v-for="group in tierGroups"
+        :key="group.tierLetter"
+        :tier-letter="group.tierLetter"
+        :entries="group.entries"
+      />
 
-    <section v-if="notExperienced.length" class="not-experienced">
-      <h3>Not yet experienced</h3>
-      <ul>
+      <button
+        v-if="notExperienced.length > 0 && !notExperiencedExpanded"
+        type="button"
+        class="not-experienced-toggle"
+        @click="notExperiencedExpanded = true"
+      >
+        Show {{ notExperienced.length }} not interacted with ▾
+      </button>
+
+      <LeaderboardTierRow
+        v-if="notExperienced.length > 0 && notExperiencedExpanded"
+        label="Not interacted with"
+        :entries="notExperienced"
+        danger
+      />
+
+      <ul v-if="notExperienced.length > 0 && notExperiencedExpanded" class="not-experienced-actions">
         <li v-for="entry in notExperienced" :key="entry.id">
           {{ entry.title }}
           <button type="button" @click="markExperienced(entry.id)">Mark as experienced</button>
         </li>
       </ul>
-    </section>
+    </div>
+
+    <div v-else class="list-rows">
+      <LeaderboardListRow
+        v-for="(entry, index) in ranked"
+        :key="entry.id"
+        :entry="entry"
+        :rank="index + 1"
+      />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.leaderboard-view {
+  padding: 24px;
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 20px;
+}
+
+.header-bar h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  margin: 0;
+  margin-right: auto;
+}
+
+.view-toggle {
+  display: inline-flex;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-button);
+  border-radius: 9px;
+  padding: 2px;
+}
+
+.view-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.view-toggle button.active {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.tier-rows,
+.list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.not-experienced-toggle {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid var(--border-button);
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.not-experienced-actions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+</style>

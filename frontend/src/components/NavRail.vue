@@ -1,0 +1,309 @@
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+const exportOpen = ref(false)
+
+const NAV_ITEMS = [
+  { name: 'matchup', label: 'Matchup' },
+  { name: 'leaderboard', label: 'Leaderboard' },
+  { name: 'import', label: 'Import' },
+]
+
+async function handleLogout() {
+  await auth.logout()
+  router.push({ name: 'login' })
+}
+
+function exportUrl(format) {
+  return `/api/export?format=${format}`
+}
+
+async function copyRankedList() {
+  const response = await fetch('/api/export?format=markdown')
+  const text = await response.text()
+  await navigator.clipboard.writeText(text)
+  exportOpen.value = false
+}
+</script>
+
+<template>
+  <nav class="nav-rail">
+    <div class="brand">
+      <span class="brand-mark" />
+      <span class="brand-name">MediaRanker</span>
+    </div>
+
+    <div class="nav-items">
+      <router-link
+        v-for="item in NAV_ITEMS"
+        :key="item.name"
+        :to="{ name: item.name }"
+        class="nav-item"
+        active-class="active"
+      >
+        <span class="nav-icon" />
+        <span class="nav-label">{{ item.label }}</span>
+      </router-link>
+    </div>
+
+    <div class="nav-spacer" />
+
+    <div class="nav-footer">
+      <div v-if="auth.user" class="session">
+        <span class="avatar" />
+        <span class="username">{{ auth.user.username }}</span>
+        <button type="button" class="switch-user" @click="handleLogout">Switch user</button>
+      </div>
+
+      <div class="export-menu">
+        <button type="button" class="export-trigger" @click="exportOpen = !exportOpen">
+          Export ▾
+        </button>
+        <div v-if="exportOpen" class="export-dropdown">
+          <a :href="exportUrl('markdown')" download>Export as Markdown</a>
+          <a :href="exportUrl('json')" download>Export as JSON</a>
+          <hr />
+          <button type="button" @click="copyRankedList">Copy ranked list to clipboard</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-tabs">
+      <router-link
+        v-for="item in NAV_ITEMS"
+        :key="item.name"
+        :to="{ name: item.name }"
+        class="tab-item"
+        active-class="active"
+      >
+        <span class="nav-icon" />
+        <span class="nav-label">{{ item.label }}</span>
+      </router-link>
+    </div>
+  </nav>
+</template>
+
+<style scoped>
+.nav-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 208px;
+  background: var(--bg-rail);
+  border-right: 1px solid var(--border-hairline);
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--accent);
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #2c313c;
+}
+
+.nav-item.active {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.nav-item.active .nav-icon {
+  background: var(--accent);
+}
+
+.nav-spacer {
+  flex: 1;
+}
+
+.nav-footer {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #3a4150;
+}
+
+.username {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.switch-user {
+  background: transparent;
+  border: 1px solid var(--border-button);
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.export-menu {
+  position: relative;
+}
+
+.export-trigger {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--border-button);
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.export-dropdown {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-button);
+  border-radius: 9px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+.export-dropdown a,
+.export-dropdown button {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  text-decoration: none;
+  text-align: left;
+  font-size: 12.5px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.export-dropdown hr {
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+  margin: 2px 0;
+}
+
+.bottom-tabs {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .nav-rail {
+    top: auto;
+    width: 100%;
+    height: 58px;
+    flex-direction: row;
+    align-items: center;
+    border-right: none;
+    border-top: 1px solid var(--border-hairline);
+    padding: 0;
+  }
+
+  .brand,
+  .nav-items,
+  .nav-spacer,
+  .nav-footer {
+    display: none;
+  }
+
+  .bottom-tabs {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
+
+  .tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    text-decoration: none;
+    color: var(--text-faint);
+  }
+
+  .tab-item .nav-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tab-item .nav-label {
+    font-size: 11px;
+  }
+
+  .tab-item.active {
+    color: var(--accent-text);
+  }
+
+  .tab-item.active .nav-icon {
+    background: var(--accent);
+  }
+}
+</style>

@@ -22,9 +22,16 @@ describe('MatchupCard', () => {
 
   it('emits not-experienced when its button is clicked, without also emitting pick', async () => {
     const wrapper = mount(MatchupCard, { props: { item } })
-    await wrapper.find('button').trigger('click')
+    await wrapper.find('.not-experienced-button').trigger('click')
     expect(wrapper.emitted('not-experienced')).toEqual([[1]])
     expect(wrapper.emitted('pick')).toBeUndefined()
+  })
+
+  it('emits pick (not not-experienced) when the Choose button is clicked', async () => {
+    const wrapper = mount(MatchupCard, { props: { item } })
+    await wrapper.find('.choose-button').trigger('click')
+    expect(wrapper.emitted('pick')).toEqual([[1]])
+    expect(wrapper.emitted('not-experienced')).toBeUndefined()
   })
 
   it('renders a placeholder when poster_url is missing', () => {

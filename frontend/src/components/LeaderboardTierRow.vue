@@ -1,0 +1,136 @@
+<script setup>
+const TIER_FLOORS = { S: '2400+', A: '2100+', B: '1800+', C: '<1800' }
+
+defineProps({
+  tierLetter: { type: String, default: null },
+  label: { type: String, default: null },
+  entries: { type: Array, required: true },
+  danger: { type: Boolean, default: false },
+})
+</script>
+
+<template>
+  <div class="tier-row" :class="{ danger }">
+    <div class="tier-label" :class="tierLetter ? `tier-${tierLetter.toLowerCase()}` : ''">
+      <span class="tier-letter">{{ label || tierLetter }}</span>
+      <span v-if="tierLetter" class="tier-floor">{{ TIER_FLOORS[tierLetter] }}</span>
+    </div>
+    <div class="tier-track">
+      <div v-for="(entry, index) in entries" :key="entry.id" class="poster-thumb">
+        <span v-if="tierLetter === 'S' && index < 3" class="rank-badge">{{ index + 1 }}</span>
+        <img v-if="entry.poster_url" :src="entry.poster_url" :alt="entry.title" />
+        <div v-else class="poster-thumb-placeholder">{{ entry.title }}</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.tier-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.tier-label {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 78px;
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+}
+
+.tier-letter {
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.tier-floor {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.tier-label.tier-s {
+  background: color-mix(in srgb, var(--tier-s) 16%, transparent);
+  color: var(--tier-s);
+}
+.tier-label.tier-a {
+  background: color-mix(in srgb, var(--tier-a) 16%, transparent);
+  color: var(--tier-a);
+}
+.tier-label.tier-b {
+  background: color-mix(in srgb, var(--tier-b) 16%, transparent);
+  color: var(--tier-b);
+}
+.tier-label.tier-c {
+  background: color-mix(in srgb, var(--tier-c) 16%, transparent);
+  color: var(--tier-c);
+}
+
+.tier-row.danger .tier-label {
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+
+.tier-row.danger .tier-letter {
+  font-size: 12px;
+  text-align: center;
+}
+
+.tier-track {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  flex: 1;
+  padding-bottom: 4px;
+}
+
+.poster-thumb {
+  position: relative;
+  flex: 0 0 78px;
+  width: 78px;
+  height: 117px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-raised);
+}
+
+.poster-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster-thumb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-faint);
+  padding: 4px;
+}
+
+.rank-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tier-s);
+  color: var(--text-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+</style>

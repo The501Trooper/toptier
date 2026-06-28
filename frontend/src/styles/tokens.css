@@ -1,0 +1,69 @@
+:root {
+  /* surfaces */
+  --bg-page: #15171c;
+  --bg-rail: #0f1115;
+  --bg-panel: #171a21;
+  --bg-raised: #1c1f27;
+  --bg-raised-2: #222733;
+  --bg-input: #0f1115;
+
+  /* borders */
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --border-button: rgba(255, 255, 255, 0.12);
+
+  /* text */
+  --text-primary: #e7e9ee;
+  --text-muted: #9aa0ae;
+  --text-faint: #6b7280;
+  --text-faint-2: #5b6170;
+  --text-on-accent: #0f1115;
+
+  /* accent */
+  --accent: #3fd0a2;
+  --accent-tint: rgba(63, 208, 162, 0.14);
+  --accent-text: #7ee7c4;
+
+  /* tier colors */
+  --tier-s: #e0b341;
+  --tier-a: #5bd3a0;
+  --tier-b: #5aa9e6;
+  --tier-c: #b78be0;
+  --tier-d: #6b7280;
+
+  /* not-interacted-with */
+  --danger: #e0615a;
+  --danger-tint: rgba(224, 97, 90, 0.14);
+  --danger-text: #f0928c;
+
+  /* tag chip */
+  --tag-bg: rgba(90, 169, 230, 0.16);
+  --tag-border: rgba(90, 169, 230, 0.4);
+  --tag-text: #9ccbf2;
+
+  /* type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* radii */
+  --radius-chip: 8px;
+  --radius-card: 14px;
+  --radius-card-lg: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
