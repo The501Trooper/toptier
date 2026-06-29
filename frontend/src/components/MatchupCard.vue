@@ -51,7 +51,9 @@ const emit = defineEmits(['pick', 'not-experienced'])
   border: 1px solid var(--border-button);
   border-radius: var(--radius-card-lg);
   overflow: hidden;
-  flex: 1;
+  flex: 0 1 360px;
+  max-width: 360px;
+  margin: 0 auto;
 }
 
 .matchup-card:hover,

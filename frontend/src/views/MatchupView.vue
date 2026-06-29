@@ -100,8 +100,10 @@ function handleKeydown(event) {
   flex: 1;
   display: flex;
   align-items: stretch;
+  justify-content: center;
   gap: 0;
   padding: 28px;
+  overflow-y: auto;
 }
 
 .vs-divider {
