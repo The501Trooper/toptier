@@ -2,33 +2,23 @@ import random
 
 from sqlmodel import Session, select
 
-from app.models import MediaItem, MediaType
-from app.stats import get_or_create_stats
+from app.models import CollectionItem, MediaItem
 
 
 class NoEligibleItemsError(Exception):
     pass
 
 
-def select_matchup(
-    session: Session,
-    user_id: int,
-    media_type: MediaType | None,
-    tag: str | None,
-) -> tuple[int, int]:
-    query = select(MediaItem)
-    if media_type is not None:
-        query = query.where(MediaItem.media_type == media_type)
-    candidates = session.exec(query).all()
+def select_matchup(session: Session, collection_id: int, tag: str | None) -> tuple[int, int]:
+    rows = session.exec(
+        select(CollectionItem, MediaItem)
+        .where(CollectionItem.collection_id == collection_id)
+        .where(CollectionItem.media_item_id == MediaItem.id)
+    ).all()
     if tag is not None:
-        candidates = [c for c in candidates if tag in c.tags]
+        rows = [(stats, item) for stats, item in rows if tag in item.tags]
 
-    eligible = []
-    for item in candidates:
-        stats = get_or_create_stats(session, user_id, item.id)
-        if not stats.not_experienced:
-            eligible.append((item, stats))
-
+    eligible = [(item, stats) for stats, item in rows if not stats.not_experienced]
     if len(eligible) < 2:
         raise NoEligibleItemsError(
             "Not enough eligible items for these filters. Broaden filters or import more items."
