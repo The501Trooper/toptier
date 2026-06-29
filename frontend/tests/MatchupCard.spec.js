@@ -14,10 +14,10 @@ const item = {
 }
 
 describe('MatchupCard', () => {
-  it('emits pick with the item id when the card is clicked', async () => {
+  it('does not emit pick when clicking the card outside the Choose button', async () => {
     const wrapper = mount(MatchupCard, { props: { item } })
     await wrapper.trigger('click')
-    expect(wrapper.emitted('pick')).toEqual([[1]])
+    expect(wrapper.emitted('pick')).toBeUndefined()
   })
 
   it('emits not-experienced when its button is clicked, without also emitting pick', async () => {

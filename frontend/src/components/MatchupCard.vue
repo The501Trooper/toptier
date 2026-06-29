@@ -8,7 +8,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
 </script>
 
 <template>
-  <div class="matchup-card" :class="{ selected }" @click="emit('pick', item.id)">
+  <div class="matchup-card" :class="{ selected }">
     <img v-if="item.poster_url" :src="item.poster_url" :alt="item.title" class="poster" />
     <div v-else class="poster-placeholder">{{ item.media_type }}</div>
 
@@ -22,12 +22,23 @@ const emit = defineEmits(['pick', 'not-experienced'])
       </div>
       <p v-if="item.summary" class="summary">{{ item.summary }}</p>
 
-      <button type="button" class="choose-button" :class="{ filled: selected }" @click.stop="emit('pick', item.id)">
-        Choose
-      </button>
-      <button type="button" class="not-experienced-button" @click.stop="emit('not-experienced', item.id)">
-        Haven't watched/read/played this
-      </button>
+      <div class="action-row">
+        <button type="button" class="choose-button" :class="{ filled: selected }" @click.stop="emit('pick', item.id)">
+          Choose
+        </button>
+        <button
+          type="button"
+          class="not-experienced-button"
+          title="Haven't watched/read/played this"
+          aria-label="Haven't watched/read/played this"
+          @click.stop="emit('not-experienced', item.id)"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <line x1="5.5" y1="18.5" x2="18.5" y2="5.5" />
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -40,7 +51,6 @@ const emit = defineEmits(['pick', 'not-experienced'])
   border: 1px solid var(--border-button);
   border-radius: var(--radius-card-lg);
   overflow: hidden;
-  cursor: pointer;
   flex: 1;
 }
 
@@ -119,8 +129,13 @@ const emit = defineEmits(['pick', 'not-experienced'])
   color: var(--text-muted);
 }
 
+.action-row {
+  display: flex;
+  gap: 8px;
+}
+
 .choose-button {
-  width: 100%;
+  flex: 1;
   border-radius: 9px;
   padding: 9px 0;
   font-size: 13.5px;
@@ -136,10 +151,12 @@ const emit = defineEmits(['pick', 'not-experienced'])
 }
 
 .not-experienced-button {
-  width: 100%;
+  flex: 0 0 auto;
+  width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 9px;
-  padding: 7px 0;
-  font-size: 12px;
   cursor: pointer;
   background: var(--danger-tint);
   border: 1px solid var(--danger);
