@@ -12,47 +12,80 @@ def _add_items(client, collection_id, n=3, media_type="movie"):
 def test_matchup_resumes_same_pair_until_resolved(auth_client, make_collection):
     collection_id = make_collection("Movies", "movie")
     _add_items(auth_client, collection_id, 3)
-    first = auth_client.get("/api/matchup").json()
-    second = auth_client.get("/api/matchup").json()
+    first = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()
+    second = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()
     assert {i["id"] for i in first["items"]} == {i["id"] for i in second["items"]}
 
 
 def test_submit_winner_updates_elo_and_advances(auth_client, make_collection):
     collection_id = make_collection("Movies", "movie")
     ids = _add_items(auth_client, collection_id, 3)
-    pair = auth_client.get("/api/matchup").json()["items"]
+    pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
     winner_id, loser_id = pair[0]["id"], pair[1]["id"]
     third_id = next(i for i in ids if i not in (winner_id, loser_id))
 
     resp = auth_client.post(
-        "/api/matchup/result", json={"result": "winner", "winner_id": winner_id, "loser_id": loser_id}
+        "/api/matchup/result",
+        params={"collection_id": collection_id},
+        json={"result": "winner", "winner_id": winner_id, "loser_id": loser_id},
     )
     assert resp.status_code == 200
 
-    next_pair = auth_client.get("/api/matchup").json()["items"]
+    next_pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
     assert third_id in {i["id"] for i in next_pair}
 
 
 def test_not_experienced_excludes_item_from_future_pairs(auth_client, make_collection):
     collection_id = make_collection("Movies", "movie")
     ids = _add_items(auth_client, collection_id, 3)
-    pair = auth_client.get("/api/matchup").json()["items"]
+    pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
     flagged_id = pair[0]["id"]
 
     resp = auth_client.post(
-        "/api/matchup/result", json={"result": "not_experienced", "item_id": flagged_id}
+        "/api/matchup/result", params={"collection_id": collection_id}, json={"result": "not_experienced", "item_id": flagged_id}
     )
     assert resp.status_code == 200
 
     for _ in range(5):
-        next_pair = auth_client.get("/api/matchup").json()["items"]
+        next_pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
         assert flagged_id not in {i["id"] for i in next_pair}
         auth_client.post(
             "/api/matchup/result",
+            params={"collection_id": collection_id},
             json={"result": "winner", "winner_id": next_pair[0]["id"], "loser_id": next_pair[1]["id"]},
         )
 
 
-def test_matchup_404_when_not_enough_items(auth_client):
-    resp = auth_client.get("/api/matchup")
+def test_matchup_404_when_not_enough_items(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    resp = auth_client.get("/api/matchup", params={"collection_id": collection_id})
     assert resp.status_code == 404
+
+
+def test_matchup_rejects_unowned_collection(auth_client, client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    client.post("/api/auth/register", json={"username": "other", "password": "secret123"})
+    client.post("/api/auth/login", json={"username": "other", "password": "secret123"})
+    resp = client.get("/api/matchup", params={"collection_id": collection_id})
+    assert resp.status_code == 404
+
+
+def test_two_collections_rank_the_same_item_independently(auth_client, make_collection):
+    small = make_collection("Small List", "movie")
+    big = make_collection("All Movies", "movie")
+    _add_items(auth_client, small, 3)
+    _add_items(auth_client, big, 3)
+
+    pair = auth_client.get("/api/matchup", params={"collection_id": small}).json()["items"]
+    auth_client.post(
+        "/api/matchup/result",
+        params={"collection_id": small},
+        json={"result": "winner", "winner_id": pair[0]["id"], "loser_id": pair[1]["id"]},
+    )
+
+    small_board = auth_client.get("/api/leaderboard", params={"collection_id": small}).json()
+    big_board = auth_client.get("/api/leaderboard", params={"collection_id": big}).json()
+    small_ratings = {e["title"]: e["elo_rating"] for e in small_board["ranked"]}
+    big_ratings = {e["title"]: e["elo_rating"] for e in big_board["ranked"]}
+    assert any(small_ratings[t] != 1500.0 for t in small_ratings)
+    assert all(r == 1500.0 for r in big_ratings.values())

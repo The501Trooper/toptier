@@ -87,7 +87,7 @@ class MediaStatsRead(BaseModel):
 
 
 class MatchupRead(BaseModel):
-    media_type_filter: MediaType | None
+    collection_id: int
     tag_filter: str | None
     items: list[MediaItemRead]
 

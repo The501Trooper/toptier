@@ -79,9 +79,11 @@ class PlexConnection(SQLModel, table=True):
 
 
 class ActiveSession(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user_id", "collection_id", name="uq_active_session_user_collection"),)
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
-    media_type_filter: Optional[MediaType] = None
+    user_id: int = Field(foreign_key="user.id", index=True)
+    collection_id: int = Field(foreign_key="collection.id", index=True)
     tag_filter: Optional[str] = None
     current_pair_item_ids: Optional[list[int]] = Field(default=None, sa_column=Column(JSON))
     updated_at: datetime = Field(default_factory=datetime.utcnow)
