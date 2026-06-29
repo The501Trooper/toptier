@@ -10,8 +10,13 @@ def test_full_flow_register_to_export(client):
     assert resp.status_code == 200
 
     # Step 2: Add three media items
+    resp = client.post("/api/collections", json={"name": "Books", "media_type": "book"})
+    collection_id = resp.json()["id"]
     for title in ["A", "B", "C"]:
-        resp = client.post("/api/media", json={"title": title, "media_type": "book", "tags": ["fiction"]})
+        resp = client.post(
+            "/api/media",
+            json={"title": title, "media_type": "book", "tags": ["fiction"], "collection_id": collection_id},
+        )
         assert resp.status_code == 201
 
     # Step 3: Get a matchup pair

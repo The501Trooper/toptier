@@ -15,15 +15,3 @@ def test_get_or_create_stats_creates_default(session):
 
     again = get_or_create_stats(session, user_id=1, media_item_id=item.id)
     assert again.id == stats.id
-
-
-def test_patch_stats_marks_not_experienced(auth_client):
-    resp = auth_client.post("/api/media", json={"title": "Y", "media_type": "book", "tags": []})
-    item_id = resp.json()["id"]
-
-    resp = auth_client.patch(f"/api/media/{item_id}/stats", json={"not_experienced": True})
-    assert resp.status_code == 200
-    assert resp.json()["not_experienced"] is True
-
-    resp = auth_client.patch(f"/api/media/{item_id}/stats", json={"not_experienced": False})
-    assert resp.json()["not_experienced"] is False

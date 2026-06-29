@@ -1,20 +1,25 @@
-def _add_items(client, n=3, media_type="movie"):
+def _add_items(client, collection_id, n=3, media_type="movie"):
     ids = []
     for i in range(n):
-        resp = client.post("/api/media", json={"title": f"Item {i}", "media_type": media_type, "tags": []})
+        resp = client.post(
+            "/api/media",
+            json={"title": f"Item {i}", "media_type": media_type, "tags": [], "collection_id": collection_id},
+        )
         ids.append(resp.json()["id"])
     return ids
 
 
-def test_matchup_resumes_same_pair_until_resolved(auth_client):
-    _add_items(auth_client, 3)
+def test_matchup_resumes_same_pair_until_resolved(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 3)
     first = auth_client.get("/api/matchup").json()
     second = auth_client.get("/api/matchup").json()
     assert {i["id"] for i in first["items"]} == {i["id"] for i in second["items"]}
 
 
-def test_submit_winner_updates_elo_and_advances(auth_client):
-    ids = _add_items(auth_client, 3)
+def test_submit_winner_updates_elo_and_advances(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    ids = _add_items(auth_client, collection_id, 3)
     pair = auth_client.get("/api/matchup").json()["items"]
     winner_id, loser_id = pair[0]["id"], pair[1]["id"]
     third_id = next(i for i in ids if i not in (winner_id, loser_id))
@@ -28,8 +33,9 @@ def test_submit_winner_updates_elo_and_advances(auth_client):
     assert third_id in {i["id"] for i in next_pair}
 
 
-def test_not_experienced_excludes_item_from_future_pairs(auth_client):
-    ids = _add_items(auth_client, 3)
+def test_not_experienced_excludes_item_from_future_pairs(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    ids = _add_items(auth_client, collection_id, 3)
     pair = auth_client.get("/api/matchup").json()["items"]
     flagged_id = pair[0]["id"]
 

@@ -20,6 +20,7 @@ class UserRead(BaseModel):
 class MediaItemCreate(BaseModel):
     title: str
     media_type: MediaType
+    collection_id: int
     tags: list[str] = []
     poster_url: str | None = None
     summary: str | None = None
@@ -78,6 +79,7 @@ class MediaStatsUpdate(BaseModel):
 
 
 class MediaStatsRead(BaseModel):
+    collection_id: int
     media_item_id: int
     elo_rating: float
     match_count: int

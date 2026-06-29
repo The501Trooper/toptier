@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+from app.collection_items import get_or_create_collection_item
+from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
 from app.models import MediaItem, MediaSource, MediaType, User
 from app.schemas import MediaItemCreate, MediaItemRead, MediaStatsRead, MediaStatsUpdate
 from app.security import get_current_user
-from app.stats import get_or_create_stats
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -16,6 +17,10 @@ def create_media_item(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    collection = get_owned_collection_or_404(session, user.id, data.collection_id)
+    if collection.media_type != data.media_type:
+        raise HTTPException(status_code=400, detail="Item media_type must match the collection's media_type")
+
     item = MediaItem(
         title=data.title,
         media_type=data.media_type,
@@ -27,6 +32,7 @@ def create_media_item(
     session.add(item)
     session.commit()
     session.refresh(item)
+    get_or_create_collection_item(session, data.collection_id, item.id)
     return item
 
 
@@ -61,6 +67,7 @@ def get_media_item(
 @router.patch("/{item_id}/stats", response_model=MediaStatsRead)
 def update_media_stats(
     item_id: int,
+    collection_id: int,
     data: MediaStatsUpdate,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -68,7 +75,8 @@ def update_media_stats(
     item = session.get(MediaItem, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Media item not found")
-    stats = get_or_create_stats(session, user.id, item_id)
+    get_owned_collection_or_404(session, user.id, collection_id)
+    stats = get_or_create_collection_item(session, collection_id, item_id)
     if data.not_experienced is not None:
         stats.not_experienced = data.not_experienced
     session.add(stats)
