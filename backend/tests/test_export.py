@@ -29,19 +29,15 @@ def test_to_json_only_includes_ranked():
 
 def test_export_endpoint_markdown(auth_client, make_collection):
     collection_id = make_collection("Movies", "movie")
-    auth_client.post(
-        "/api/media", json={"title": "Dune", "media_type": "movie", "tags": ["scifi"], "collection_id": collection_id}
-    )
-    resp = auth_client.get("/api/export", params={"format": "markdown"})
+    auth_client.post("/api/media", json={"title": "Dune", "media_type": "movie", "tags": ["scifi"], "collection_id": collection_id})
+    resp = auth_client.get("/api/export", params={"format": "markdown", "collection_id": collection_id})
     assert resp.status_code == 200
     assert "Dune" in resp.text
 
 
 def test_export_endpoint_json(auth_client, make_collection):
     collection_id = make_collection("Movies", "movie")
-    auth_client.post(
-        "/api/media", json={"title": "Dune", "media_type": "movie", "tags": ["scifi"], "collection_id": collection_id}
-    )
-    resp = auth_client.get("/api/export", params={"format": "json"})
+    auth_client.post("/api/media", json={"title": "Dune", "media_type": "movie", "tags": ["scifi"], "collection_id": collection_id})
+    resp = auth_client.get("/api/export", params={"format": "json", "collection_id": collection_id})
     assert resp.status_code == 200
     assert resp.json()[0]["title"] == "Dune"

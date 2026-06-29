@@ -1,25 +1,22 @@
 from sqlmodel import Session, select
 
-from app.models import MediaItem, MediaType
+from app.models import CollectionItem, MediaItem
 from app.schemas import LeaderboardEntry, LeaderboardRead
-from app.stats import get_or_create_stats
 from app.tier import get_tier
 
 
-def build_leaderboard(
-    session: Session, user_id: int, media_type: MediaType | None, tag: str | None
-) -> LeaderboardRead:
-    query = select(MediaItem)
-    if media_type:
-        query = query.where(MediaItem.media_type == media_type)
-    items = session.exec(query).all()
+def build_leaderboard(session: Session, collection_id: int, tag: str | None) -> LeaderboardRead:
+    rows = session.exec(
+        select(CollectionItem, MediaItem)
+        .where(CollectionItem.collection_id == collection_id)
+        .where(CollectionItem.media_item_id == MediaItem.id)
+    ).all()
     if tag:
-        items = [i for i in items if tag in i.tags]
+        rows = [(stats, item) for stats, item in rows if tag in item.tags]
 
     ranked: list[LeaderboardEntry] = []
     not_experienced: list[LeaderboardEntry] = []
-    for item in items:
-        stats = get_or_create_stats(session, user_id, item.id)
+    for stats, item in rows:
         entry = LeaderboardEntry(
             id=item.id,
             title=item.title,
