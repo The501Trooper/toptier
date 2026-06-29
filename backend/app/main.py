@@ -2,7 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.db import create_db_and_tables
+from app.db import create_db_and_tables, engine
+from app.legacy_migration import migrate_legacy_user_media_stats
 from app.routers import auth, collections, export, ingest, integrations, leaderboard, matchup, media
 
 settings = get_settings()
@@ -31,6 +32,7 @@ def on_startup() -> None:
     if not settings.jwt_secret or settings.jwt_secret == "dev-secret-change-me":
         raise RuntimeError("JWT_SECRET must be set to a non-default value before starting the server")
     create_db_and_tables()
+    migrate_legacy_user_media_stats(engine)
 
 
 @app.get("/api/health")
