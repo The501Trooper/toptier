@@ -70,8 +70,13 @@ class PlexSectionRead(BaseModel):
     type: str
 
 
+class IngestRequest(BaseModel):
+    collection_id: int
+
+
 class PlexImportRequest(BaseModel):
     section_keys: list[str]
+    collection_id: int
 
 
 class MediaStatsUpdate(BaseModel):

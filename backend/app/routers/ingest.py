@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlmodel import Session
 
+from app.collection_items import get_or_create_collection_item
 from app.db import get_session
 from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
 from app.ingestion.enrichment import enrich_missing_metadata_batch
 from app.ingestion.file_parser import parse_json_list, parse_txt_list, parse_yaml_list
 from app.ingestion.upsert import upsert_media_item
 from app.models import MediaSource, User
-from app.schemas import MediaItemRead, PlexImportRequest
+from app.schemas import IngestRequest, MediaItemRead, PlexImportRequest
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/ingest", tags=["ingest"])
@@ -20,24 +21,25 @@ def ingest_plex(
     session: Session = Depends(get_session),
 ):
     try:
-        return run_plex_import(session, user, body.section_keys)
+        return run_plex_import(session, user, body.section_keys, body.collection_id)
     except PlexNotConnectedError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/steam", response_model=list[MediaItemRead])
-def ingest_steam(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    return run_steam_import(session)
+def ingest_steam(body: IngestRequest, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    return run_steam_import(session, body.collection_id)
 
 
 @router.post("/trakt", response_model=list[MediaItemRead])
-def ingest_trakt(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    return run_trakt_import(session)
+def ingest_trakt(body: IngestRequest, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    return run_trakt_import(session, body.collection_id)
 
 
 @router.post("/file")
 async def ingest_file(
     file: UploadFile,
+    collection_id: int = Form(...),
     default_media_type: str | None = Form(default=None),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -62,5 +64,7 @@ async def ingest_file(
         for row in rows
     ]
     enrich_missing_metadata_batch(session, items)
+    for item in items:
+        get_or_create_collection_item(session, collection_id, item.id)
 
     return {"imported": [item.id for item in items], "errors": errors}

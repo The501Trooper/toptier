@@ -37,22 +37,26 @@ def _connect_and_mock_plex(auth_client):
 
 
 @respx.mock
-def test_connectors_and_file_import_populate_catalog(auth_client):
+def test_connectors_and_file_import_populate_catalog(auth_client, make_collection):
+    movies = make_collection("Movies", "movie")
+    games = make_collection("Games", "game")
+    books = make_collection("Books", "book")
     _connect_and_mock_plex(auth_client)
-    plex_resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"]})
+    plex_resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"], "collection_id": movies})
     assert plex_resp.status_code == 200
     assert len(plex_resp.json()) == 2
 
-    steam_resp = auth_client.post("/api/ingest/steam")
+    steam_resp = auth_client.post("/api/ingest/steam", json={"collection_id": games})
     assert steam_resp.status_code == 200
 
-    trakt_resp = auth_client.post("/api/ingest/trakt")
+    trakt_resp = auth_client.post("/api/ingest/trakt", json={"collection_id": movies})
     assert trakt_resp.status_code == 200
 
     respx.get("https://openlibrary.org/search.json").mock(return_value=Response(200, json={"docs": []}))
     file_resp = auth_client.post(
         "/api/ingest/file",
         files={"file": ("list.json", b'[{"title": "Dune", "media_type": "book", "tags": ["scifi"]}]', "application/json")},
+        data={"collection_id": str(books)},
     )
     assert file_resp.status_code == 200
     assert len(file_resp.json()["imported"]) == 1
@@ -63,9 +67,10 @@ def test_connectors_and_file_import_populate_catalog(auth_client):
 
 
 @respx.mock
-def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatch):
+def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatch, make_collection):
     from app.config import get_settings
 
+    movies = make_collection("Movies", "movie")
     monkeypatch.setenv("TMDB_API_KEY", "fake-key")
     get_settings.cache_clear()
     respx.get("https://api.themoviedb.org/3/search/movie").mock(
@@ -73,7 +78,7 @@ def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatc
     )
     _connect_and_mock_plex(auth_client)
 
-    resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"]})
+    resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"], "collection_id": movies})
     items = resp.json()
     inception = next(i for i in items if i["title"] == "Inception")
 
