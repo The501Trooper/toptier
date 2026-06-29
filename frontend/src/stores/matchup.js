@@ -1,23 +1,26 @@
 import { defineStore } from 'pinia'
 
 import { get, post } from '../api/client'
+import { useCollectionsStore } from './collections'
 
 export const useMatchupStore = defineStore('matchup', {
   state: () => ({
     items: [],
-    mediaTypeFilter: null,
     tagFilter: null,
     error: '',
   }),
   actions: {
     async loadMatchup() {
+      const collections = useCollectionsStore()
+      if (!collections.selectedId) {
+        this.items = []
+        return
+      }
       this.error = ''
-      const params = new URLSearchParams()
-      if (this.mediaTypeFilter) params.set('media_type', this.mediaTypeFilter)
+      const params = new URLSearchParams({ collection_id: collections.selectedId })
       if (this.tagFilter) params.set('tag', this.tagFilter)
-      const query = params.toString() ? `?${params.toString()}` : ''
       try {
-        const result = await get(`/matchup${query}`)
+        const result = await get(`/matchup?${params.toString()}`)
         this.items = result.items
       } catch (err) {
         this.items = []
@@ -25,16 +28,24 @@ export const useMatchupStore = defineStore('matchup', {
       }
     },
     async submitWinner(winnerId, loserId) {
-      await post('/matchup/result', { result: 'winner', winner_id: winnerId, loser_id: loserId })
+      const collections = useCollectionsStore()
+      await post(`/matchup/result?collection_id=${collections.selectedId}`, {
+        result: 'winner',
+        winner_id: winnerId,
+        loser_id: loserId,
+      })
       await this.loadMatchup()
     },
     async submitNotExperienced(itemId) {
-      await post('/matchup/result', { result: 'not_experienced', item_id: itemId })
+      const collections = useCollectionsStore()
+      await post(`/matchup/result?collection_id=${collections.selectedId}`, {
+        result: 'not_experienced',
+        item_id: itemId,
+      })
       await this.loadMatchup()
     },
-    setFilters(mediaType, tag) {
-      this.mediaTypeFilter = mediaType || null
-      this.tagFilter = tag || null
+    setTag(value) {
+      this.tagFilter = value || null
     },
   },
 })

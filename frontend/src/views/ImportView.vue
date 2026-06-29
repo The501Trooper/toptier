@@ -3,6 +3,9 @@ import { onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
 import * as plexApi from '../api/plex'
+import { useCollectionsStore } from '../stores/collections'
+
+const collections = useCollectionsStore()
 
 const connectorStatus = ref('')
 const fileStatus = ref('')
@@ -72,11 +75,11 @@ async function disconnectPlex() {
 }
 
 async function importPlexSections() {
-  if (!plexSelectedKeys.value.length) return
+  if (!plexSelectedKeys.value.length || !collections.selectedId) return
   plexBusy.value = true
   plexStatus.value = 'Importing from Plex...'
   try {
-    const items = await plexApi.importSections(plexSelectedKeys.value)
+    const items = await plexApi.importSections(plexSelectedKeys.value, collections.selectedId)
     plexStatus.value = `Imported ${items.length} items from Plex.`
   } catch (err) {
     plexStatus.value = err.body?.detail || 'Failed to import from Plex.'
@@ -85,12 +88,16 @@ async function importPlexSections() {
   }
 }
 
-onMounted(loadPlexConnection)
+onMounted(async () => {
+  if (!collections.loaded) await collections.load()
+  await loadPlexConnection()
+})
 
 async function runConnector(name) {
+  if (!collections.selectedId) return
   connectorStatus.value = `Importing from ${name}...`
   try {
-    const items = await post(`/ingest/${name}`)
+    const items = await post(`/ingest/${name}`, { collection_id: collections.selectedId })
     connectorStatus.value = `Imported ${items.length} items from ${name}.`
   } catch (err) {
     connectorStatus.value = err.body?.detail || `Failed to import from ${name}.`
@@ -100,9 +107,10 @@ async function runConnector(name) {
 async function uploadFile(event) {
   const form = event.target
   const file = form.file.files[0]
-  if (!file) return
+  if (!file || !collections.selectedId) return
   const body = new FormData()
   body.append('file', file)
+  body.append('collection_id', collections.selectedId)
   if (form.default_media_type.value) {
     body.append('default_media_type', form.default_media_type.value)
   }
@@ -124,6 +132,7 @@ function onDrop(event) {
 
 async function addManually(event) {
   const form = event.target
+  if (!collections.selectedId) return
   const tags = form.tags.value
     .split(',')
     .map((t) => t.trim())
@@ -132,6 +141,7 @@ async function addManually(event) {
     await post('/media', {
       title: form.title.value,
       media_type: form.media_type.value,
+      collection_id: collections.selectedId,
       tags,
       poster_url: form.poster_url.value || null,
       summary: form.summary.value || null,
@@ -150,6 +160,14 @@ async function addManually(event) {
       <h2>Import titles</h2>
       <p class="subcopy">Bulk-add items from a file or connect an external source.</p>
     </header>
+
+    <section class="card">
+      <h3>Target collection</h3>
+      <select v-model="collections.selectedId">
+        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }} ({{ c.media_type }})</option>
+      </select>
+      <p class="subcopy">All imports below add items to this collection. Create more in <router-link :to="{ name: 'collections' }">Collections</router-link>.</p>
+    </section>
 
     <section class="card">
       <form class="dropzone" @submit.prevent="uploadFile" @dragover.prevent @drop.prevent="onDrop">

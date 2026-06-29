@@ -16,6 +16,6 @@ export function getSections() {
   return get('/integrations/plex/sections')
 }
 
-export function importSections(sectionKeys) {
-  return post('/ingest/plex', { section_keys: sectionKeys })
+export function importSections(sectionKeys, collectionId) {
+  return post('/ingest/plex', { section_keys: sectionKeys, collection_id: collectionId })
 }

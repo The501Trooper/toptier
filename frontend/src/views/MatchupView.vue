@@ -2,21 +2,15 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 
 import MatchupCard from '../components/MatchupCard.vue'
-import SegmentedControl from '../components/SegmentedControl.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
+import { useCollectionsStore } from '../stores/collections'
 import { useMatchupStore } from '../stores/matchup'
 
-const MEDIA_TYPE_OPTIONS = [
-  { value: '', label: 'All' },
-  { value: 'movie', label: 'Movies' },
-  { value: 'tv', label: 'TV' },
-  { value: 'game', label: 'Games' },
-  { value: 'book', label: 'Books' },
-]
-
 const matchup = useMatchupStore()
+const collections = useCollectionsStore()
 
-onMounted(() => {
+onMounted(async () => {
+  if (!collections.loaded) await collections.load()
   matchup.loadMatchup()
   window.addEventListener('keydown', handleKeydown)
 })
@@ -25,13 +19,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 
-function setMediaType(value) {
-  matchup.setFilters(value, matchup.tagFilter)
+function setCollection(id) {
+  collections.select(Number(id))
   matchup.loadMatchup()
 }
 
 function setTag(value) {
-  matchup.setFilters(matchup.mediaTypeFilter, value)
+  matchup.setTag(value)
   matchup.loadMatchup()
 }
 
@@ -60,7 +54,9 @@ function handleKeydown(event) {
 <template>
   <div class="matchup-view">
     <header class="filter-bar">
-      <SegmentedControl :model-value="matchup.mediaTypeFilter || ''" :options="MEDIA_TYPE_OPTIONS" @update:model-value="setMediaType" />
+      <select :value="collections.selectedId" @change="setCollection($event.target.value)">
+        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
       <TagFilterChip
         :tag="matchup.tagFilter"
         @clear="setTag(null)"

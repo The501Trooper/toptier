@@ -4,22 +4,14 @@ import { computed, onMounted, ref } from 'vue'
 import { get, patch } from '../api/client'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
 import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
-import SegmentedControl from '../components/SegmentedControl.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
-
-const MEDIA_TYPE_OPTIONS = [
-  { value: '', label: 'All' },
-  { value: 'movie', label: 'Movies' },
-  { value: 'tv', label: 'TV' },
-  { value: 'game', label: 'Games' },
-  { value: 'book', label: 'Books' },
-]
+import { useCollectionsStore } from '../stores/collections'
 
 const TIER_ORDER = ['S', 'A', 'B', 'C']
 
+const collections = useCollectionsStore()
 const ranked = ref([])
 const notExperienced = ref([])
-const mediaType = ref('')
 const tag = ref(null)
 const view = ref('tiers')
 const notExperiencedExpanded = ref(false)
@@ -32,35 +24,43 @@ const tierGroups = computed(() =>
 )
 
 async function load() {
-  const params = new URLSearchParams()
-  if (mediaType.value) params.set('media_type', mediaType.value)
+  if (!collections.selectedId) return
+  const params = new URLSearchParams({ collection_id: collections.selectedId })
   if (tag.value) params.set('tag', tag.value)
-  const query = params.toString() ? `?${params.toString()}` : ''
-  const board = await get(`/leaderboard${query}`)
+  const board = await get(`/leaderboard?${params.toString()}`)
   ranked.value = board.ranked
   notExperienced.value = board.not_experienced
 }
 
+function selectCollection(id) {
+  collections.select(Number(id))
+  load()
+}
+
 async function markExperienced(itemId) {
-  await patch(`/media/${itemId}/stats`, { not_experienced: false })
+  await patch(`/media/${itemId}/stats?collection_id=${collections.selectedId}`, { not_experienced: false })
   await load()
 }
 
 function exportUrl(format) {
-  const params = new URLSearchParams({ format })
-  if (mediaType.value) params.set('media_type', mediaType.value)
+  const params = new URLSearchParams({ format, collection_id: collections.selectedId })
   if (tag.value) params.set('tag', tag.value)
   return `/api/export?${params.toString()}`
 }
 
-onMounted(load)
+onMounted(async () => {
+  if (!collections.loaded) await collections.load()
+  load()
+})
 </script>
 
 <template>
   <div class="leaderboard-view">
     <header class="header-bar">
       <h2>Leaderboard</h2>
-      <SegmentedControl v-model="mediaType" :options="MEDIA_TYPE_OPTIONS" @update:model-value="load" />
+      <select :value="collections.selectedId" @change="selectCollection($event.target.value)">
+        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
       <TagFilterChip :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
       <div class="view-toggle">
         <button type="button" value="tiers" :class="{ active: view === 'tiers' }" @click="view = 'tiers'">
