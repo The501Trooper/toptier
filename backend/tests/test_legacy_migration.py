@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine, inspect, text
 from sqlmodel import Session, SQLModel, select
 
-from app.legacy_migration import migrate_legacy_user_media_stats
+from app.legacy_migration import migrate_active_session_schema, migrate_legacy_user_media_stats
 from app.models import Collection, CollectionItem, MediaItem, MediaSource, MediaType, User
 
 
@@ -58,3 +58,44 @@ def test_migrate_is_a_noop_when_no_legacy_table(tmp_path):
     engine = create_engine(f"sqlite:///{db_path}")
     SQLModel.metadata.create_all(engine)
     migrate_legacy_user_media_stats(engine)  # must not raise
+
+
+def test_migrate_active_session_schema_drops_stale_table(tmp_path):
+    db_path = tmp_path / "stale_session.db"
+    engine = create_engine(f"sqlite:///{db_path}")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE activesession (id INTEGER PRIMARY KEY, user_id INTEGER, "
+                "media_type_filter TEXT, tag_filter TEXT, current_pair_item_ids TEXT, updated_at TEXT)"
+            )
+        )
+
+    migrate_active_session_schema(engine)
+
+    inspector = inspect(engine)
+    assert "activesession" not in inspector.get_table_names()
+
+    # create_db_and_tables() would now recreate it with the current schema
+    SQLModel.metadata.create_all(engine)
+    inspector = inspect(engine)
+    columns = {col["name"] for col in inspector.get_columns("activesession")}
+    assert "collection_id" in columns
+    assert "media_type_filter" not in columns
+
+
+def test_migrate_active_session_schema_is_a_noop_when_already_current(tmp_path):
+    db_path = tmp_path / "current_session.db"
+    engine = create_engine(f"sqlite:///{db_path}")
+    SQLModel.metadata.create_all(engine)
+
+    migrate_active_session_schema(engine)  # must not raise or drop the table
+
+    inspector = inspect(engine)
+    assert "activesession" in inspector.get_table_names()
+
+
+def test_migrate_active_session_schema_is_a_noop_when_no_table(tmp_path):
+    db_path = tmp_path / "empty.db"
+    engine = create_engine(f"sqlite:///{db_path}")
+    migrate_active_session_schema(engine)  # must not raise

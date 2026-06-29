@@ -4,6 +4,20 @@ from sqlmodel import Session
 from app.models import Collection, CollectionItem, MediaItem
 
 
+def migrate_active_session_schema(engine) -> None:
+    inspector = inspect(engine)
+    if "activesession" not in inspector.get_table_names():
+        return
+
+    columns = {col["name"] for col in inspector.get_columns("activesession")}
+    if "collection_id" in columns:
+        return
+
+    with Session(engine) as session:
+        session.execute(text("DROP TABLE activesession"))
+        session.commit()
+
+
 def migrate_legacy_user_media_stats(engine) -> None:
     inspector = inspect(engine)
     if "usermediastats" not in inspector.get_table_names():
