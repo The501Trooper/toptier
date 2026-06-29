@@ -40,17 +40,6 @@ class MediaItem(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
-class UserMediaStats(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("user_id", "media_item_id", name="uq_user_media"),)
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id", index=True)
-    media_item_id: int = Field(foreign_key="mediaitem.id", index=True)
-    elo_rating: float = Field(default=1500.0)
-    match_count: int = Field(default=0)
-    not_experienced: bool = Field(default=False)
-
-
 class Collection(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
