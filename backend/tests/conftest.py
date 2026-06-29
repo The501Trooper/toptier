@@ -35,3 +35,12 @@ def auth_client_fixture(client):
     client.post("/api/auth/register", json={"username": "tester", "password": "secret123"})
     client.post("/api/auth/login", json={"username": "tester", "password": "secret123"})
     return client
+
+
+@pytest.fixture(name="make_collection")
+def make_collection_fixture(auth_client):
+    def _make(name: str, media_type: str):
+        resp = auth_client.post("/api/collections", json={"name": name, "media_type": media_type})
+        return resp.json()["id"]
+
+    return _make
