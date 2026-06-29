@@ -63,8 +63,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
 .poster,
 .poster-placeholder {
   width: 100%;
-  aspect-ratio: 2 / 3;
-  height: auto;
+  height: 300px;
   object-fit: cover;
   display: flex;
   align-items: center;
