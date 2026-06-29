@@ -1,0 +1,17 @@
+import { del, get, patch, post } from './client'
+
+export function list() {
+  return get('/collections')
+}
+
+export function create(name, mediaType) {
+  return post('/collections', { name, media_type: mediaType })
+}
+
+export function rename(id, name) {
+  return patch(`/collections/${id}`, { name })
+}
+
+export function remove(id) {
+  return del(`/collections/${id}`)
+}

@@ -13,6 +13,7 @@ describe('App', () => {
       { path: '/', name: 'matchup', component: { template: '<div>Matchup</div>' } },
       { path: '/leaderboard', name: 'leaderboard', component: { template: '<div>Leaderboard</div>' } },
       { path: '/import', name: 'import', component: { template: '<div>Import</div>' } },
+      { path: '/collections', name: 'collections', component: { template: '<div>Collections</div>' } },
     ]
     const router = createRouter({ history: createWebHashHistory(), routes })
     const wrapper = mount(App, {

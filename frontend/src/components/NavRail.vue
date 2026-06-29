@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { name: 'matchup', label: 'Matchup' },
   { name: 'leaderboard', label: 'Leaderboard' },
   { name: 'import', label: 'Import' },
+  { name: 'collections', label: 'Collections' },
 ]
 
 async function handleLogout() {

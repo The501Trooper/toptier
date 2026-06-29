@@ -8,6 +8,7 @@ const routes = [
   { path: '/', name: 'matchup', component: () => import('../views/MatchupView.vue') },
   { path: '/leaderboard', name: 'leaderboard', component: () => import('../views/LeaderboardView.vue') },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue') },
+  { path: '/collections', name: 'collections', component: () => import('../views/CollectionsView.vue') },
 ]
 
 const router = createRouter({
