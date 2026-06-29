@@ -22,7 +22,7 @@ export const useCollectionsStore = defineStore('collections', {
       }
     },
     select(id) {
-      this.selectedId = id
+      this.selectedId = Number(id)
     },
     async create(name, mediaType) {
       const created = await collectionsApi.create(name, mediaType)

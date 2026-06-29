@@ -93,6 +93,10 @@ onMounted(async () => {
   await loadPlexConnection()
 })
 
+function selectCollection(id) {
+  collections.select(Number(id))
+}
+
 async function runConnector(name) {
   if (!collections.selectedId) return
   connectorStatus.value = `Importing from ${name}...`
@@ -163,7 +167,7 @@ async function addManually(event) {
 
     <section class="card">
       <h3>Target collection</h3>
-      <select v-model="collections.selectedId">
+      <select :value="collections.selectedId" @change="selectCollection($event.target.value)">
         <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }} ({{ c.media_type }})</option>
       </select>
       <p class="subcopy">All imports below add items to this collection. Create more in <router-link :to="{ name: 'collections' }">Collections</router-link>.</p>

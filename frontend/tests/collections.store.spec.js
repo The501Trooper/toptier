@@ -99,4 +99,14 @@ describe('useCollectionsStore', () => {
     expect(store.items).toHaveLength(0)
     expect(store.selectedId).toBeNull()
   })
+
+  it('select() normalizes a string id to a number', async () => {
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+    const store = useCollectionsStore()
+    await store.load()
+
+    store.select('2')
+
+    expect(store.selectedId).toBe(2)
+  })
 })
