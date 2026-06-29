@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlmodel import Session
 
 from app.collection_items import get_or_create_collection_item
+from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
 from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
 from app.ingestion.enrichment import enrich_missing_metadata_batch
@@ -20,6 +21,7 @@ def ingest_plex(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    get_owned_collection_or_404(session, user.id, body.collection_id)
     try:
         return run_plex_import(session, user, body.section_keys, body.collection_id)
     except PlexNotConnectedError as exc:
@@ -28,11 +30,13 @@ def ingest_plex(
 
 @router.post("/steam", response_model=list[MediaItemRead])
 def ingest_steam(body: IngestRequest, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    get_owned_collection_or_404(session, user.id, body.collection_id)
     return run_steam_import(session, body.collection_id)
 
 
 @router.post("/trakt", response_model=list[MediaItemRead])
 def ingest_trakt(body: IngestRequest, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    get_owned_collection_or_404(session, user.id, body.collection_id)
     return run_trakt_import(session, body.collection_id)
 
 
@@ -44,6 +48,7 @@ async def ingest_file(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    collection = get_owned_collection_or_404(session, user.id, collection_id)
     raw = await file.read()
     filename = (file.filename or "").lower()
 
@@ -65,6 +70,7 @@ async def ingest_file(
     ]
     enrich_missing_metadata_batch(session, items)
     for item in items:
-        get_or_create_collection_item(session, collection_id, item.id)
+        if item.media_type == collection.media_type:
+            get_or_create_collection_item(session, collection_id, item.id)
 
     return {"imported": [item.id for item in items], "errors": errors}

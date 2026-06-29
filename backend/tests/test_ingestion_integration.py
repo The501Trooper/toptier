@@ -67,6 +67,44 @@ def test_connectors_and_file_import_populate_catalog(auth_client, make_collectio
 
 
 @respx.mock
+def test_ingest_endpoints_reject_unowned_collection(auth_client, client, make_collection):
+    movies = make_collection("Movies", "movie")
+    games = make_collection("Games", "game")
+    _connect_and_mock_plex(auth_client)
+
+    client.post("/api/auth/register", json={"username": "other", "password": "secret123"})
+    client.post("/api/auth/login", json={"username": "other", "password": "secret123"})
+
+    plex_resp = client.post("/api/ingest/plex", json={"section_keys": ["1"], "collection_id": movies})
+    assert plex_resp.status_code == 404
+
+    steam_resp = client.post("/api/ingest/steam", json={"collection_id": games})
+    assert steam_resp.status_code == 404
+
+    trakt_resp = client.post("/api/ingest/trakt", json={"collection_id": movies})
+    assert trakt_resp.status_code == 404
+
+
+@respx.mock
+def test_plex_import_only_adds_matching_media_type_to_collection(auth_client, make_collection):
+    movies = make_collection("Movies", "movie")
+    _connect_and_mock_plex(auth_client)
+
+    plex_resp = auth_client.post("/api/ingest/plex", json={"section_keys": ["1"], "collection_id": movies})
+    assert plex_resp.status_code == 200
+    returned_items = plex_resp.json()
+    assert {i["title"] for i in returned_items} == {"Inception", "Breaking Bad"}
+
+    catalog = auth_client.get("/api/media").json()
+    titles = {i["title"] for i in catalog}
+    assert {"Inception", "Breaking Bad"} <= titles
+
+    collections = auth_client.get("/api/collections").json()
+    movies_collection = next(c for c in collections if c["id"] == movies)
+    assert movies_collection["item_count"] == 1
+
+
+@respx.mock
 def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatch, make_collection):
     from app.config import get_settings
 

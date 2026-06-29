@@ -47,3 +47,42 @@ def test_ingest_file_rejects_unsupported_extension(auth_client, make_collection)
         data={"collection_id": str(collection_id)},
     )
     assert resp.status_code == 400
+
+
+def test_ingest_file_rejects_unowned_collection(auth_client, client, make_collection):
+    collection_id = make_collection("Books", "book")
+
+    client.post("/api/auth/register", json={"username": "other", "password": "secret123"})
+    client.post("/api/auth/login", json={"username": "other", "password": "secret123"})
+
+    payload = b'[{"title": "Dune", "media_type": "book", "tags": ["scifi"]}]'
+    resp = client.post(
+        "/api/ingest/file",
+        files={"file": ("list.json", payload, "application/json")},
+        data={"collection_id": str(collection_id)},
+    )
+    assert resp.status_code == 404
+
+
+def test_ingest_file_only_adds_matching_media_type_to_collection(auth_client, make_collection):
+    movies = make_collection("Movies", "movie")
+    payload = (
+        b'[{"title": "Dune", "media_type": "book", "tags": ["scifi"]},'
+        b'{"title": "Some Movie", "media_type": "movie", "tags": []}]'
+    )
+    resp = auth_client.post(
+        "/api/ingest/file",
+        files={"file": ("list.json", payload, "application/json")},
+        data={"collection_id": str(movies)},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert len(body["imported"]) == 2
+
+    catalog = auth_client.get("/api/media").json()
+    titles = {i["title"] for i in catalog}
+    assert {"Dune", "Some Movie"} <= titles
+
+    collections = auth_client.get("/api/collections").json()
+    movies_collection = next(c for c in collections if c["id"] == movies)
+    assert movies_collection["item_count"] == 1

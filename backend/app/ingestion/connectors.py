@@ -9,7 +9,7 @@ from app.ingestion import plex_client
 from app.ingestion.enrichment import enrich_missing_metadata_batch
 from app.ingestion.mappers import map_plex_item, map_steam_item, map_trakt_item
 from app.ingestion.upsert import upsert_media_item
-from app.models import MediaItem, PlexConnection, User
+from app.models import Collection, MediaItem, PlexConnection, User
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -24,8 +24,10 @@ def _load_fixture(filename: str) -> list[dict]:
 
 
 def _add_all_to_collection(session: Session, items: list[MediaItem], collection_id: int) -> None:
+    collection = session.get(Collection, collection_id)
     for item in items:
-        get_or_create_collection_item(session, collection_id, item.id)
+        if collection is not None and item.media_type == collection.media_type:
+            get_or_create_collection_item(session, collection_id, item.id)
 
 
 def _run_connector(session: Session, mapper, fixture_filename: str, collection_id: int) -> list[MediaItem]:

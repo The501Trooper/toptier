@@ -4,7 +4,7 @@ from httpx import Response
 
 from app.collections_service import create_collection
 from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
-from app.models import CollectionItem, MediaType, PlexConnection, User
+from app.models import CollectionItem, MediaItem, MediaType, PlexConnection, User
 from sqlmodel import select
 
 
@@ -69,8 +69,9 @@ def test_run_plex_import_creates_items_from_server_and_adds_to_collection(sessio
     assert "Breaking Bad" in titles
     assert all(i.source == "plex" for i in items)
 
+    # Collection is movie-only, so the "Breaking Bad" tv item is catalogued but not added.
     membership = session.exec(select(CollectionItem).where(CollectionItem.collection_id == collection.id)).all()
-    assert len(membership) == 2
+    assert len(membership) == 1
 
 
 @respx.mock
@@ -86,7 +87,28 @@ def test_run_plex_import_is_idempotent(session):
     assert {i.id for i in first} == {i.id for i in second}
 
     membership = session.exec(select(CollectionItem).where(CollectionItem.collection_id == collection.id)).all()
-    assert len(membership) == 2
+    assert len(membership) == 1
+
+
+@respx.mock
+def test_run_plex_import_filters_collection_membership_by_media_type(session):
+    user = _make_user(session)
+    collection = _make_collection(session, user, MediaType.movie)
+    session.add(PlexConnection(user_id=user.id, server_url="https://plex.example:32400", token="tok"))
+    session.commit()
+    _mock_plex_section()
+
+    items = run_plex_import(session, user, ["1"], collection.id)
+    # Both movie and tv items land in the shared catalog.
+    titles = {i.title for i in items}
+    assert titles == {"Inception", "Breaking Bad"}
+
+    # Only the movie item is added to the movie-only collection.
+    membership = session.exec(select(CollectionItem).where(CollectionItem.collection_id == collection.id)).all()
+    assert len(membership) == 1
+    added_item = session.get(MediaItem, membership[0].media_item_id)
+    assert added_item.title == "Inception"
+    assert added_item.media_type == "movie"
 
 
 def test_run_steam_import_creates_game_items(session):
