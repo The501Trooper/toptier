@@ -28,9 +28,11 @@ produced five separate button implementations before this layer existed.
 ## Variants are props
 
 A new visual treatment of an existing primitive is a prop value, not a new
-component. `UiButton` carries `variant` (primary/secondary/ghost/danger) and
-`size` (sm/md). Adding `variant="warning"` is right; adding `UiWarningButton`
-is not.
+component. `UiButton` carries `variant` (primary/secondary/ghost/danger/link)
+and `size` (sm/md). Adding `variant="warning"` is right; adding
+`UiWarningButton` is not. A view that finds itself reaching for `!important`
+to fight a primitive's own styles is missing a variant, not a reason to
+override — that fight is exactly what this rule exists to prevent.
 
 ## Primitives are generic
 

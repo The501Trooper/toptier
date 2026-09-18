@@ -52,7 +52,7 @@ async function submit() {
         <UiButton type="submit" variant="primary">{{ mode === 'login' ? 'Log in' : 'Register' }}</UiButton>
       </form>
 
-      <UiButton type="button" variant="ghost" class="mode-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
+      <UiButton type="button" variant="link" class="mode-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
         {{ mode === 'login' ? 'Need an account? Register' : 'Have an account? Log in' }}
       </UiButton>
     </div>
@@ -134,13 +134,5 @@ label {
 .mode-switch {
   width: 100%;
   margin-top: 16px;
-  /* UiButton's ghost variant already supplies transparent background,
-     text-muted color, pointer cursor and matching font-size; these
-     !important overrides just remove the visible border and padding
-     that the shared primitive adds by default, so this stays a plain
-     text toggle rather than a bordered button. */
-  border: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
 }
 </style>

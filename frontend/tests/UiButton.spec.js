@@ -16,6 +16,11 @@ describe('UiButton', () => {
     expect(wrapper.classes()).toContain('size-sm')
   })
 
+  it('accepts the link variant', () => {
+    const wrapper = mount(UiButton, { props: { variant: 'link' } })
+    expect(wrapper.classes()).toContain('variant-link')
+  })
+
   it('defaults to the secondary variant at medium size', () => {
     const wrapper = mount(UiButton)
     expect(wrapper.classes()).toContain('variant-secondary')

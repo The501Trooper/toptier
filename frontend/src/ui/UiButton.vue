@@ -3,7 +3,7 @@ defineProps({
   variant: {
     type: String,
     default: 'secondary',
-    validator: (v) => ['primary', 'secondary', 'ghost', 'danger'].includes(v),
+    validator: (v) => ['primary', 'secondary', 'ghost', 'danger', 'link'].includes(v),
   },
   size: {
     type: String,
@@ -63,6 +63,15 @@ defineProps({
   background: var(--danger-tint);
   border-color: var(--danger);
   color: var(--danger-text);
+}
+
+.variant-link {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
 }
 
 .ui-button:disabled {
