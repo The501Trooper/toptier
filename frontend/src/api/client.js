@@ -26,6 +26,12 @@ async function request(path, options = {}) {
     throw new ApiError(resp.status, body)
   }
 
+  // 204/205 carry no body, and FastAPI still labels them application/json —
+  // parsing one throws "Unexpected end of JSON input".
+  if (resp.status === 204 || resp.status === 205) {
+    return null
+  }
+
   const contentType = resp.headers.get('content-type') || ''
   if (contentType.includes('application/json')) {
     return resp.json()

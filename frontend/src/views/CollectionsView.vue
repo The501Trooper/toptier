@@ -30,12 +30,22 @@ function startRename(collection) {
 
 async function confirmRename() {
   if (!renameValue.value.trim()) return
-  await collections.rename(renamingId.value, renameValue.value.trim())
-  renamingId.value = null
+  error.value = ''
+  try {
+    await collections.rename(renamingId.value, renameValue.value.trim())
+    renamingId.value = null
+  } catch (err) {
+    error.value = err.body?.detail || 'Failed to rename collection.'
+  }
 }
 
 async function removeCollection(id) {
-  await collections.remove(id)
+  error.value = ''
+  try {
+    await collections.remove(id)
+  } catch (err) {
+    error.value = err.body?.detail || 'Failed to delete collection.'
+  }
 }
 </script>
 

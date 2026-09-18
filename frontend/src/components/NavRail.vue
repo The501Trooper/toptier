@@ -1,13 +1,25 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
+import { useCollectionsStore } from '../stores/collections'
 
 const auth = useAuthStore()
+const collections = useCollectionsStore()
 const router = useRouter()
+const route = useRoute()
 
 const exportOpen = ref(false)
+const exportError = ref('')
+
+watch(
+  () => route.fullPath,
+  () => {
+    exportOpen.value = false
+    exportError.value = ''
+  },
+)
 
 const NAV_ITEMS = [
   { name: 'matchup', label: 'Matchup' },
@@ -22,14 +34,23 @@ async function handleLogout() {
 }
 
 function exportUrl(format) {
-  return `/api/export?format=${format}`
+  if (!collections.selectedId) return ''
+  const params = new URLSearchParams({ format, collection_id: collections.selectedId })
+  return `/api/export?${params.toString()}`
 }
 
 async function copyRankedList() {
-  const response = await fetch('/api/export?format=markdown')
-  const text = await response.text()
-  await navigator.clipboard.writeText(text)
-  exportOpen.value = false
+  const url = exportUrl('markdown')
+  if (!url) return
+  exportError.value = ''
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Export failed with status ${response.status}`)
+    await navigator.clipboard.writeText(await response.text())
+    exportOpen.value = false
+  } catch {
+    exportError.value = 'Could not copy the ranked list.'
+  }
 }
 </script>
 
@@ -67,10 +88,14 @@ async function copyRankedList() {
           Export ▾
         </button>
         <div v-if="exportOpen" class="export-dropdown">
-          <a :href="exportUrl('markdown')" download>Export as Markdown</a>
-          <a :href="exportUrl('json')" download>Export as JSON</a>
-          <hr />
-          <button type="button" @click="copyRankedList">Copy ranked list to clipboard</button>
+          <template v-if="collections.selectedId">
+            <a :href="exportUrl('markdown')" download>Export as Markdown</a>
+            <a :href="exportUrl('json')" download>Export as JSON</a>
+            <hr />
+            <button type="button" @click="copyRankedList">Copy ranked list to clipboard</button>
+            <p v-if="exportError" class="export-error">{{ exportError }}</p>
+          </template>
+          <p v-else class="export-error">Select a collection first.</p>
         </div>
       </div>
     </div>
@@ -242,6 +267,13 @@ async function copyRankedList() {
   padding: 6px 8px;
   border-radius: 6px;
   cursor: pointer;
+}
+
+.export-error {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 .export-dropdown hr {

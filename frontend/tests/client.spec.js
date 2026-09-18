@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, get, patch, post } from '../src/api/client'
+import { ApiError, del, get, patch, post } from '../src/api/client'
 
 beforeEach(() => {
   global.fetch = vi.fn()
@@ -53,6 +53,20 @@ describe('api client', () => {
     await patch('/media/1/stats', { not_experienced: true })
     const [, options] = global.fetch.mock.calls[0]
     expect(options.method).toBe('PATCH')
+  })
+
+  it('del() resolves on a 204 with no body instead of failing to parse JSON', async () => {
+    // FastAPI labels its empty 204 responses application/json, so parsing one
+    // throws "Unexpected end of JSON input".
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 204,
+      headers: new Map([['content-type', 'application/json']]),
+      json: async () => {
+        throw new SyntaxError('Unexpected end of JSON input')
+      },
+    })
+    await expect(del('/collections/1')).resolves.toBeNull()
   })
 
   it('throws ApiError with status and body on non-2xx response', async () => {
