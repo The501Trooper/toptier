@@ -1,6 +1,9 @@
 <script setup>
 import { ref } from 'vue'
 
+import UiButton from '../ui/UiButton.vue'
+import UiInput from '../ui/UiInput.vue'
+
 const props = defineProps({
   tag: { type: String, default: null },
 })
@@ -25,13 +28,14 @@ function applyEditor() {
   <div class="tag-filter">
     <span v-if="tag" class="tag-chip">
       {{ tag }}
-      <button type="button" class="tag-chip-remove" @click="emit('clear')">✕</button>
+      <UiButton type="button" variant="plain" class="tag-chip-remove" @click="emit('clear')">✕</UiButton>
     </span>
-    <button type="button" class="tags-trigger" @click="openEditor">Tags ▾</button>
-    <input
+    <UiButton type="button" variant="ghost" class="tags-trigger" @click="openEditor">Tags ▾</UiButton>
+    <UiInput
       v-if="editing"
       v-model="draft"
       type="text"
+      class="tag-input"
       placeholder="tag name"
       @keyup.enter="applyEditor"
       @blur="applyEditor"
@@ -59,29 +63,17 @@ function applyEditor() {
 }
 
 .tag-chip-remove {
-  background: none;
-  border: none;
   color: inherit;
-  cursor: pointer;
-  padding: 0;
   font-size: 11px;
 }
 
 .tags-trigger {
-  background: transparent;
-  border: 1px solid var(--border-button);
-  color: var(--text-muted);
   border-radius: 999px;
   padding: 5px 12px;
   font-size: 12px;
-  cursor: pointer;
 }
 
-.tag-filter input {
-  background: var(--bg-input);
-  border: 1px solid var(--border-button);
-  color: var(--text-primary);
-  border-radius: var(--radius-chip);
+.tag-input {
   padding: 4px 8px;
   font-size: 12px;
 }

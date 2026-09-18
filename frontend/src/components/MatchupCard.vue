@@ -26,7 +26,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
 
       <div class="action-row">
         <UiButton
-          variant="primary"
+          variant="outline"
           class="choose-button"
           :class="{ filled: selected }"
           @click.stop="emit('pick', item.id)"
@@ -144,13 +144,8 @@ const emit = defineEmits(['pick', 'not-experienced'])
 
 .choose-button {
   flex: 1;
-  border-radius: 9px;
   padding: 9px 0;
   font-size: 13.5px;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid var(--accent);
-  color: var(--accent-text);
 }
 
 .choose-button.filled {
@@ -164,10 +159,5 @@ const emit = defineEmits(['pick', 'not-experienced'])
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  cursor: pointer;
-  background: var(--danger-tint);
-  border: 1px solid var(--danger);
-  color: var(--danger-text);
 }
 </style>
