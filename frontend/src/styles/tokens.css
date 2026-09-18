@@ -45,6 +45,9 @@
   --bg-icon: #2c313c;
   --bg-avatar: #3a4150;
 
+  /* elevation */
+  --shadow-panel: 0 14px 40px rgba(0, 0, 0, 0.35); /* NavRail export dropdown, LoginView card */
+
   /* type */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: system-ui, sans-serif;
