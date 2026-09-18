@@ -3,20 +3,33 @@ defineProps({
   variant: {
     type: String,
     default: 'secondary',
-    validator: (v) => ['primary', 'secondary', 'ghost', 'danger', 'link'].includes(v),
+    validator: (v) => ['primary', 'secondary', 'ghost', 'danger', 'outline', 'plain'].includes(v),
   },
   size: {
     type: String,
     default: 'md',
     validator: (v) => ['sm', 'md'].includes(v),
   },
+  // When set, UiButton renders an <a> carrying the same variant/size classes
+  // instead of a <button> — this is what lets a download link or a
+  // router-free navigation share the same primitive as a real button.
+  href: {
+    type: String,
+    default: null,
+  },
 })
 </script>
 
 <template>
-  <button type="button" class="ui-button" :class="[`variant-${variant}`, `size-${size}`]">
+  <component
+    :is="href ? 'a' : 'button'"
+    :type="href ? undefined : 'button'"
+    :href="href ?? undefined"
+    class="ui-button"
+    :class="[`variant-${variant}`, `size-${size}`]"
+  >
     <slot />
-  </button>
+  </component>
 </template>
 
 <style scoped>
@@ -65,7 +78,16 @@ defineProps({
   color: var(--danger-text);
 }
 
-.variant-link {
+.variant-outline {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Chromeless text control. Intentionally ignores `size` — it always renders
+   at a fixed 12.5px with no padding, since it's meant to read as inline
+   text rather than a sized control. See UI_CONVENTIONS.md. */
+.variant-plain {
   background: transparent;
   border-color: transparent;
   padding: 0;

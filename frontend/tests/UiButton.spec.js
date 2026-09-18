@@ -16,9 +16,28 @@ describe('UiButton', () => {
     expect(wrapper.classes()).toContain('size-sm')
   })
 
-  it('accepts the link variant', () => {
-    const wrapper = mount(UiButton, { props: { variant: 'link' } })
-    expect(wrapper.classes()).toContain('variant-link')
+  it('accepts the plain variant', () => {
+    const wrapper = mount(UiButton, { props: { variant: 'plain' } })
+    expect(wrapper.classes()).toContain('variant-plain')
+  })
+
+  it('accepts the outline variant', () => {
+    const wrapper = mount(UiButton, { props: { variant: 'outline' } })
+    expect(wrapper.classes()).toContain('variant-outline')
+  })
+
+  it('renders an anchor with the given href when href is set, instead of a button', () => {
+    const wrapper = mount(UiButton, { props: { href: '/api/export?format=json' }, slots: { default: 'Export' } })
+    expect(wrapper.element.tagName).toBe('A')
+    expect(wrapper.attributes('href')).toBe('/api/export?format=json')
+    expect(wrapper.attributes('type')).toBeUndefined()
+    expect(wrapper.classes()).toContain('ui-button')
+  })
+
+  it('still renders a button carrying variant/size classes when href is absent', () => {
+    const wrapper = mount(UiButton, { props: { variant: 'ghost', size: 'sm' } })
+    expect(wrapper.element.tagName).toBe('BUTTON')
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['variant-ghost', 'size-sm']))
   })
 
   it('defaults to the secondary variant at medium size', () => {
