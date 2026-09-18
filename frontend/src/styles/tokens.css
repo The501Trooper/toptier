@@ -40,6 +40,11 @@
   --tag-border: rgba(90, 169, 230, 0.4);
   --tag-text: #9ccbf2;
 
+  /* component surfaces (were hardcoded before the primitive layer) */
+  --bg-poster-placeholder: #191d25;
+  --bg-icon: #2c313c;
+  --bg-avatar: #3a4150;
+
   /* type */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: system-ui, sans-serif;
@@ -62,8 +67,49 @@ body {
   font-family: var(--font-body);
 }
 
-button,
-input,
-select {
+/* Base element layer.
+   A floor, not an override: scoped component CSS compiles to (0,2,0) and
+   always wins over these (0,0,1) element selectors. Its job is to keep a
+   classless element on-brand instead of rendering as a native widget.
+   Deliberately limited to font, color, border, radius and cursor — no
+   layout or sizing, which would perturb already-styled components. */
+
+button {
   font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-button);
+  border-radius: var(--radius-chip);
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-button);
+  border-radius: var(--radius-chip);
+  padding: 8px 10px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+a {
+  color: var(--accent-text);
 }
