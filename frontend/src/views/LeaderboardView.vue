@@ -144,6 +144,10 @@ onMounted(async () => {
   gap: 16px;
 }
 
+.not-experienced-toggle {
+  align-self: flex-start;
+}
+
 .not-experienced-actions {
   list-style: none;
   padding: 0;
