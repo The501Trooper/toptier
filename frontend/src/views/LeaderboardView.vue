@@ -64,8 +64,8 @@ onMounted(async () => {
       <CollectionPicker @change="load" />
       <TagFilterChip :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
       <SegmentedControl v-model="view" :options="VIEW_OPTIONS" class="view-toggle" />
-      <a class="export-link" :href="exportUrl('markdown')" download>Export Markdown</a>
-      <a class="export-link" :href="exportUrl('json')" download>Export JSON</a>
+      <UiButton class="export-link" variant="ghost" :href="exportUrl('markdown')" download>Export Markdown</UiButton>
+      <UiButton class="export-link" variant="ghost" :href="exportUrl('json')" download>Export JSON</UiButton>
     </header>
 
     <div v-if="view === 'tiers'" class="tier-rows">
@@ -134,12 +134,6 @@ onMounted(async () => {
 }
 
 .export-link {
-  background: transparent;
-  border: 1px solid var(--border-button);
-  color: var(--text-muted);
-  border-radius: 9px;
-  padding: 7px 12px;
-  font-size: 12.5px;
   text-decoration: none;
 }
 

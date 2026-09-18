@@ -69,7 +69,7 @@ function handleKeydown(event) {
     </div>
 
     <footer class="control-bar">
-      <UiButton variant="ghost" class="skip-button" @click="skip">↻ Skip matchup</UiButton>
+      <UiButton variant="ghost" @click="skip">↻ Skip matchup</UiButton>
       <router-link :to="{ name: 'leaderboard' }" class="exit-link">Exit — progress saved</router-link>
       <span class="keyboard-hint">← / →  vote · S  skip</span>
     </footer>
@@ -135,13 +135,6 @@ function handleKeydown(event) {
   color: var(--text-muted);
   border-radius: 9px;
   padding: 8px 14px;
-  font-size: 13px;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.skip-button {
-  border-radius: 9px;
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;

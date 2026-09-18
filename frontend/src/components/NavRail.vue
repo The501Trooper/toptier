@@ -81,7 +81,7 @@ async function copyRankedList() {
       <div v-if="auth.user" class="session">
         <span class="avatar" />
         <span class="username">{{ auth.user.username }}</span>
-        <UiButton variant="ghost" size="sm" class="switch-user" @click="handleLogout">Switch user</UiButton>
+        <UiButton variant="ghost" size="sm" @click="handleLogout">Switch user</UiButton>
       </div>
 
       <div class="export-menu">
@@ -90,10 +90,10 @@ async function copyRankedList() {
         </UiButton>
         <div v-if="exportOpen" class="export-dropdown">
           <template v-if="collections.selectedId">
-            <a :href="exportUrl('markdown')" download>Export as Markdown</a>
-            <a :href="exportUrl('json')" download>Export as JSON</a>
+            <UiButton variant="plain" class="export-item" :href="exportUrl('markdown')" download>Export as Markdown</UiButton>
+            <UiButton variant="plain" class="export-item" :href="exportUrl('json')" download>Export as JSON</UiButton>
             <hr />
-            <button type="button" @click="copyRankedList">Copy ranked list to clipboard</button>
+            <UiButton variant="plain" class="export-item" @click="copyRankedList">Copy ranked list to clipboard</UiButton>
             <p v-if="exportError" class="export-error">{{ exportError }}</p>
           </template>
           <p v-else class="export-error">Select a collection first.</p>
@@ -237,20 +237,15 @@ async function copyRankedList() {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-panel);
 }
 
-.export-dropdown a,
-.export-dropdown button {
-  background: none;
-  border: none;
-  color: var(--text-primary);
+.export-dropdown .export-item {
+  width: 100%;
+  justify-content: flex-start;
   text-decoration: none;
-  text-align: left;
-  font-size: 12.5px;
   padding: 6px 8px;
   border-radius: 6px;
-  cursor: pointer;
 }
 
 .export-error {

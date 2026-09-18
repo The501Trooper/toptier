@@ -52,7 +52,7 @@ async function submit() {
         <UiButton type="submit" variant="primary">{{ mode === 'login' ? 'Log in' : 'Register' }}</UiButton>
       </form>
 
-      <UiButton type="button" variant="link" class="mode-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
+      <UiButton type="button" variant="plain" class="mode-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
         {{ mode === 'login' ? 'Need an account? Register' : 'Have an account? Log in' }}
       </UiButton>
     </div>
@@ -75,7 +75,7 @@ async function submit() {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card-lg);
   padding: 46px 36px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-panel);
 }
 
 .brand {
