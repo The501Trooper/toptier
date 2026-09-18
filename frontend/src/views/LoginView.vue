@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
+import UiButton from '../ui/UiButton.vue'
+import UiInput from '../ui/UiInput.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -40,14 +42,14 @@ async function submit() {
       <form @submit.prevent="submit">
         <label>
           Username
-          <input v-model="username" type="text" required />
+          <UiInput v-model="username" type="text" required />
         </label>
         <label>
           Password
-          <input v-model="password" type="password" required />
+          <UiInput v-model="password" type="password" required />
         </label>
         <p v-if="error" class="error">{{ error }}</p>
-        <button type="submit" class="primary">{{ mode === 'login' ? 'Log in' : 'Register' }}</button>
+        <UiButton type="submit" variant="primary">{{ mode === 'login' ? 'Log in' : 'Register' }}</UiButton>
       </form>
 
       <button type="button" class="mode-switch" @click="mode = mode === 'login' ? 'register' : 'login'">
@@ -123,29 +125,10 @@ label {
   color: var(--text-muted);
 }
 
-input {
-  background: var(--bg-input);
-  border: 1px solid var(--border-button);
-  border-radius: var(--radius-chip);
-  color: var(--text-primary);
-  padding: 9px 11px;
-  font-size: 14px;
-}
-
 .error {
   color: var(--danger-text);
   font-size: 12.5px;
   margin: 0;
-}
-
-.primary {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 9px;
-  padding: 10px 0;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .mode-switch {
@@ -156,5 +139,7 @@ input {
   color: var(--text-muted);
   font-size: 12.5px;
   cursor: pointer;
+  padding: 0;
+  border-radius: 0;
 }
 </style>

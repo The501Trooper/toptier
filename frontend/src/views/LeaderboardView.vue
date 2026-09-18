@@ -40,11 +40,6 @@ async function load() {
   notExperienced.value = board.not_experienced
 }
 
-function selectCollection(id) {
-  collections.select(Number(id))
-  load()
-}
-
 async function markExperienced(itemId) {
   await patch(`/media/${itemId}/stats?collection_id=${collections.selectedId}`, { not_experienced: false })
   await load()

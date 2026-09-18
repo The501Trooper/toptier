@@ -3,7 +3,10 @@ import { onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
 import * as plexApi from '../api/plex'
+import CollectionPicker from '../components/CollectionPicker.vue'
 import { useCollectionsStore } from '../stores/collections'
+import UiButton from '../ui/UiButton.vue'
+import UiCard from '../ui/UiCard.vue'
 
 const collections = useCollectionsStore()
 
@@ -93,10 +96,6 @@ onMounted(async () => {
   await loadPlexConnection()
 })
 
-function selectCollection(id) {
-  collections.select(Number(id))
-}
-
 async function runConnector(name) {
   if (!collections.selectedId) return
   connectorStatus.value = `Importing from ${name}...`
@@ -165,15 +164,12 @@ async function addManually(event) {
       <p class="subcopy">Bulk-add items from a file or connect an external source.</p>
     </header>
 
-    <section class="card">
-      <h3>Target collection</h3>
-      <select :value="collections.selectedId" @change="selectCollection($event.target.value)">
-        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }} ({{ c.media_type }})</option>
-      </select>
+    <UiCard title="Target collection">
+      <CollectionPicker show-media-type />
       <p class="subcopy">All imports below add items to this collection. Create more in <router-link :to="{ name: 'collections' }">Collections</router-link>.</p>
-    </section>
+    </UiCard>
 
-    <section class="card">
+    <UiCard>
       <form class="dropzone" @submit.prevent="uploadFile" @dragover.prevent @drop.prevent="onDrop">
         <span class="upload-icon">↑</span>
         <p>
@@ -194,15 +190,13 @@ async function addManually(event) {
         <button type="submit" class="hidden-submit">Upload</button>
       </form>
       <p v-if="fileStatus" class="status">{{ fileStatus }}</p>
-    </section>
+    </UiCard>
 
-    <section class="card">
-      <h3>Plex</h3>
-
+    <UiCard title="Plex">
       <form v-if="!plexConnected" class="plex-connect-form" @submit.prevent="connectPlex">
         <input v-model="plexForm.server_url" type="text" placeholder="Server URL (e.g. http://192.168.1.5:32400)" required />
         <input v-model="plexForm.token" type="text" placeholder="X-Plex-Token" required />
-        <button type="submit" class="primary" :disabled="plexBusy">Connect</button>
+        <UiButton type="submit" variant="primary" :disabled="plexBusy">Connect</UiButton>
       </form>
 
       <div v-else class="plex-connected">
@@ -215,33 +209,31 @@ async function addManually(event) {
         </div>
         <p v-else class="status">No movie/show libraries found on this server.</p>
         <div class="plex-actions">
-          <button type="button" class="primary" :disabled="plexBusy || !plexSelectedKeys.length" @click="importPlexSections">
+          <UiButton variant="primary" class="plex-import-button" :disabled="plexBusy || !plexSelectedKeys.length" @click="importPlexSections">
             Import selected
-          </button>
-          <button type="button" class="connect-button" :disabled="plexBusy" @click="disconnectPlex">Disconnect</button>
+          </UiButton>
+          <UiButton variant="ghost" :disabled="plexBusy" @click="disconnectPlex">Disconnect</UiButton>
         </div>
       </div>
 
       <p v-if="plexStatus" class="status">{{ plexStatus }}</p>
-    </section>
+    </UiCard>
 
-    <section class="card">
-      <h3>Connect a source</h3>
+    <UiCard title="Connect a source">
       <div class="connectors">
         <div v-for="connector in CONNECTORS" :key="connector.name" class="connector-card">
           <span class="connector-logo" />
           <span class="connector-name">{{ connector.label }}</span>
           <span v-if="connector.soon" class="soon-badge">soon</span>
-          <button v-else type="button" class="connect-button" @click="runConnector(connector.name)">
+          <UiButton v-else variant="ghost" @click="runConnector(connector.name)">
             Connect
-          </button>
+          </UiButton>
         </div>
       </div>
       <p v-if="connectorStatus" class="status">{{ connectorStatus }}</p>
-    </section>
+    </UiCard>
 
-    <section class="card">
-      <h3>Add manually</h3>
+    <UiCard title="Add manually">
       <form @submit.prevent="addManually">
         <input name="title" type="text" placeholder="Title" required />
         <select name="media_type" required>
@@ -253,10 +245,10 @@ async function addManually(event) {
         <input name="tags" type="text" placeholder="Tags (comma-separated)" />
         <input name="poster_url" type="text" placeholder="Poster URL (optional)" />
         <input name="summary" type="text" placeholder="Summary (optional)" />
-        <button type="submit" class="primary">Add</button>
+        <UiButton type="submit" variant="primary">Add</UiButton>
       </form>
       <p v-if="manualStatus" class="status">{{ manualStatus }}</p>
-    </section>
+    </UiCard>
   </div>
 </template>
 
@@ -278,19 +270,6 @@ header h2 {
   color: var(--text-muted);
   font-size: 13px;
   margin: 0;
-}
-
-.card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  padding: 18px;
-}
-
-.card h3 {
-  font-family: var(--font-display);
-  font-size: 14px;
-  margin: 0 0 12px;
 }
 
 .dropzone {
@@ -366,7 +345,7 @@ header h2 {
   gap: 10px;
 }
 
-.plex-actions .primary {
+.plex-import-button {
   flex: 1;
 }
 
@@ -409,40 +388,10 @@ header h2 {
   border-radius: 999px;
 }
 
-.connect-button {
-  background: transparent;
-  border: 1px solid var(--accent);
-  color: var(--accent-text);
-  border-radius: 7px;
-  padding: 5px 12px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
 form {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-input,
-select {
-  background: var(--bg-input);
-  border: 1px solid var(--border-button);
-  color: var(--text-primary);
-  border-radius: var(--radius-chip);
-  padding: 8px 10px;
-  font-size: 13px;
-}
-
-.primary {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 9px;
-  padding: 9px 0;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .status {

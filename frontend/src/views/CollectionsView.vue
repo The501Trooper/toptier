@@ -2,6 +2,10 @@
 import { onMounted, ref } from 'vue'
 
 import { useCollectionsStore } from '../stores/collections'
+import UiButton from '../ui/UiButton.vue'
+import UiCard from '../ui/UiCard.vue'
+import UiInput from '../ui/UiInput.vue'
+import UiSelect from '../ui/UiSelect.vue'
 
 const collections = useCollectionsStore()
 const newName = ref('')
@@ -9,6 +13,13 @@ const newMediaType = ref('movie')
 const renamingId = ref(null)
 const renameValue = ref('')
 const error = ref('')
+
+const MEDIA_TYPES = [
+  { value: 'movie', label: 'Movie' },
+  { value: 'tv', label: 'TV' },
+  { value: 'game', label: 'Game' },
+  { value: 'book', label: 'Book' },
+]
 
 onMounted(() => collections.load())
 
@@ -56,39 +67,32 @@ async function removeCollection(id) {
       <p class="subcopy">Each collection ranks its items independently.</p>
     </header>
 
-    <section class="card">
-      <h3>Create a collection</h3>
+    <UiCard title="Create a collection">
       <form @submit.prevent="createCollection">
-        <input v-model="newName" type="text" placeholder="Name (e.g. All Plex Movies)" required />
-        <select v-model="newMediaType">
-          <option value="movie">Movie</option>
-          <option value="tv">TV</option>
-          <option value="game">Game</option>
-          <option value="book">Book</option>
-        </select>
-        <button type="submit" class="primary">Create</button>
+        <UiInput v-model="newName" type="text" placeholder="Name (e.g. All Plex Movies)" required />
+        <UiSelect v-model="newMediaType" :options="MEDIA_TYPES" />
+        <UiButton type="submit" variant="primary">Create</UiButton>
       </form>
       <p v-if="error" class="error">{{ error }}</p>
-    </section>
+    </UiCard>
 
-    <section class="card">
-      <h3>Your collections</h3>
+    <UiCard title="Your collections">
       <ul class="collection-list">
         <li v-for="collection in collections.items" :key="collection.id" class="collection-row">
           <template v-if="renamingId === collection.id">
-            <input v-model="renameValue" type="text" @keyup.enter="confirmRename" />
-            <button type="button" @click="confirmRename">Save</button>
-            <button type="button" @click="renamingId = null">Cancel</button>
+            <UiInput v-model="renameValue" type="text" @keyup.enter="confirmRename" />
+            <UiButton size="sm" @click="confirmRename">Save</UiButton>
+            <UiButton size="sm" variant="ghost" @click="renamingId = null">Cancel</UiButton>
           </template>
           <template v-else>
             <span class="collection-name">{{ collection.name }}</span>
             <span class="collection-meta">{{ collection.media_type }} · {{ collection.item_count }} items</span>
-            <button type="button" @click="startRename(collection)">Rename</button>
-            <button type="button" @click="removeCollection(collection.id)">Delete</button>
+            <UiButton size="sm" @click="startRename(collection)">Rename</UiButton>
+            <UiButton size="sm" variant="danger" @click="removeCollection(collection.id)">Delete</UiButton>
           </template>
         </li>
       </ul>
-    </section>
+    </UiCard>
   </div>
 </template>
 
@@ -112,42 +116,9 @@ header h2 {
   margin: 0;
 }
 
-.card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  padding: 18px;
-}
-
-.card h3 {
-  font-family: var(--font-display);
-  font-size: 14px;
-  margin: 0 0 12px;
-}
-
 form {
   display: flex;
   gap: 10px;
-}
-
-input,
-select {
-  background: var(--bg-input);
-  border: 1px solid var(--border-button);
-  color: var(--text-primary);
-  border-radius: var(--radius-chip);
-  padding: 8px 10px;
-  font-size: 13px;
-}
-
-.primary {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 9px;
-  padding: 9px 14px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .collection-list {

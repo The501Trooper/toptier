@@ -1,10 +1,12 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from 'vue'
 
+import CollectionPicker from '../components/CollectionPicker.vue'
 import MatchupCard from '../components/MatchupCard.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
 import { useCollectionsStore } from '../stores/collections'
 import { useMatchupStore } from '../stores/matchup'
+import UiButton from '../ui/UiButton.vue'
 
 const matchup = useMatchupStore()
 const collections = useCollectionsStore()
@@ -18,11 +20,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
-
-function setCollection(id) {
-  collections.select(Number(id))
-  matchup.loadMatchup()
-}
 
 function setTag(value) {
   matchup.setTag(value)
@@ -54,9 +51,7 @@ function handleKeydown(event) {
 <template>
   <div class="matchup-view">
     <header class="filter-bar">
-      <select :value="collections.selectedId" @change="setCollection($event.target.value)">
-        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }}</option>
-      </select>
+      <CollectionPicker @change="matchup.loadMatchup()" />
       <TagFilterChip
         :tag="matchup.tagFilter"
         @clear="setTag(null)"
@@ -74,7 +69,7 @@ function handleKeydown(event) {
     </div>
 
     <footer class="control-bar">
-      <button type="button" class="skip-button" @click="skip">↻ Skip matchup</button>
+      <UiButton variant="ghost" class="skip-button" @click="skip">↻ Skip matchup</UiButton>
       <router-link :to="{ name: 'leaderboard' }" class="exit-link">Exit — progress saved</router-link>
       <span class="keyboard-hint">← / →  vote · S  skip</span>
     </footer>
@@ -134,13 +129,19 @@ function handleKeydown(event) {
   border-top: 1px solid var(--border-hairline);
 }
 
-.skip-button,
 .exit-link {
   background: transparent;
   border: 1px solid var(--border-button);
   color: var(--text-muted);
   border-radius: 9px;
   padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.skip-button {
+  border-radius: 9px;
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
