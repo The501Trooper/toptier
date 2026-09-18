@@ -41,7 +41,7 @@
   --tag-text: #9ccbf2;
 
   /* component surfaces (were hardcoded before the primitive layer) */
-  --bg-poster-placeholder: #191d25;
+  --bg-card-hover: #191d25; /* MatchupCard hover/selected background */
   --bg-icon: #2c313c;
   --bg-avatar: #3a4150;
 
@@ -71,8 +71,9 @@ body {
    A floor, not an override: scoped component CSS compiles to (0,2,0) and
    always wins over these (0,0,1) element selectors. Its job is to keep a
    classless element on-brand instead of rendering as a native widget.
-   Deliberately limited to font, color, border, radius and cursor — no
-   layout or sizing, which would perturb already-styled components. */
+   Deliberately limited to font, color, border, radius, padding and cursor
+   — no width, height, margin or display, which would perturb the
+   components that already style themselves. */
 
 button {
   font-family: inherit;

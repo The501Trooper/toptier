@@ -65,7 +65,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
 .matchup-card:hover,
 .matchup-card.selected {
   border-color: var(--accent);
-  background: var(--bg-poster-placeholder);
+  background: var(--bg-card-hover);
 }
 
 .poster,
