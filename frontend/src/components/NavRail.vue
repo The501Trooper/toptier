@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
 import { useCollectionsStore } from '../stores/collections'
+import UiButton from '../ui/UiButton.vue'
 
 const auth = useAuthStore()
 const collections = useCollectionsStore()
@@ -80,13 +81,13 @@ async function copyRankedList() {
       <div v-if="auth.user" class="session">
         <span class="avatar" />
         <span class="username">{{ auth.user.username }}</span>
-        <button type="button" class="switch-user" @click="handleLogout">Switch user</button>
+        <UiButton variant="ghost" size="sm" class="switch-user" @click="handleLogout">Switch user</UiButton>
       </div>
 
       <div class="export-menu">
-        <button type="button" class="export-trigger" @click="exportOpen = !exportOpen">
+        <UiButton variant="ghost" class="export-trigger" @click="exportOpen = !exportOpen">
           Export ▾
-        </button>
+        </UiButton>
         <div v-if="exportOpen" class="export-dropdown">
           <template v-if="collections.selectedId">
             <a :href="exportUrl('markdown')" download>Export as Markdown</a>
@@ -172,7 +173,7 @@ async function copyRankedList() {
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  background: #2c313c;
+  background: var(--bg-icon);
 }
 
 .nav-item.active {
@@ -208,22 +209,12 @@ async function copyRankedList() {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #3a4150;
+  background: var(--bg-avatar);
 }
 
 .username {
   flex: 1;
   color: var(--text-primary);
-}
-
-.switch-user {
-  background: transparent;
-  border: 1px solid var(--border-button);
-  color: var(--text-muted);
-  border-radius: 7px;
-  padding: 4px 8px;
-  font-size: 11px;
-  cursor: pointer;
 }
 
 .export-menu {
@@ -232,13 +223,6 @@ async function copyRankedList() {
 
 .export-trigger {
   width: 100%;
-  background: transparent;
-  border: 1px solid var(--border-button);
-  color: var(--text-muted);
-  border-radius: 9px;
-  padding: 7px 10px;
-  font-size: 12.5px;
-  cursor: pointer;
 }
 
 .export-dropdown {

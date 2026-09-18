@@ -1,4 +1,6 @@
 <script setup>
+import UiButton from '../ui/UiButton.vue'
+
 const props = defineProps({
   item: { type: Object, required: true },
   selected: { type: Boolean, default: false },
@@ -23,11 +25,17 @@ const emit = defineEmits(['pick', 'not-experienced'])
       <p v-if="item.summary" class="summary">{{ item.summary }}</p>
 
       <div class="action-row">
-        <button type="button" class="choose-button" :class="{ filled: selected }" @click.stop="emit('pick', item.id)">
+        <UiButton
+          variant="primary"
+          class="choose-button"
+          :class="{ filled: selected }"
+          @click.stop="emit('pick', item.id)"
+        >
           Choose
-        </button>
-        <button
-          type="button"
+        </UiButton>
+        <UiButton
+          variant="danger"
+          size="sm"
           class="not-experienced-button"
           title="Haven't watched/read/played this"
           aria-label="Haven't watched/read/played this"
@@ -37,7 +45,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
             <circle cx="12" cy="12" r="9" />
             <line x1="5.5" y1="18.5" x2="18.5" y2="5.5" />
           </svg>
-        </button>
+        </UiButton>
       </div>
     </div>
   </div>
@@ -57,7 +65,7 @@ const emit = defineEmits(['pick', 'not-experienced'])
 .matchup-card:hover,
 .matchup-card.selected {
   border-color: var(--accent);
-  background: #191d25;
+  background: var(--bg-poster-placeholder);
 }
 
 .poster,
