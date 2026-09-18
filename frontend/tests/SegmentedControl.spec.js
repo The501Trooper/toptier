@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import SegmentedControl from '../src/components/SegmentedControl.vue'
+import SegmentedControl from '../src/ui/SegmentedControl.vue'
 
 const options = [
   { value: '', label: 'All' },

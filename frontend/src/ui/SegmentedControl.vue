@@ -13,6 +13,7 @@ const emit = defineEmits(['update:modelValue'])
       v-for="option in options"
       :key="option.value"
       type="button"
+      :value="option.value"
       :class="{ active: option.value === modelValue }"
       @click="emit('update:modelValue', option.value)"
     >
