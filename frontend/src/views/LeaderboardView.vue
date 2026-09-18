@@ -2,10 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { get, patch } from '../api/client'
+import CollectionPicker from '../components/CollectionPicker.vue'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
 import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
 import { useCollectionsStore } from '../stores/collections'
+import SegmentedControl from '../ui/SegmentedControl.vue'
+import UiButton from '../ui/UiButton.vue'
 
 const TIER_ORDER = ['S', 'A', 'B', 'C']
 
@@ -15,6 +18,11 @@ const notExperienced = ref([])
 const tag = ref(null)
 const view = ref('tiers')
 const notExperiencedExpanded = ref(false)
+
+const VIEW_OPTIONS = [
+  { value: 'tiers', label: 'Tiers' },
+  { value: 'list', label: 'List' },
+]
 
 const tierGroups = computed(() =>
   TIER_ORDER.map((tierLetter) => ({
@@ -58,20 +66,11 @@ onMounted(async () => {
   <div class="leaderboard-view">
     <header class="header-bar">
       <h2>Leaderboard</h2>
-      <select :value="collections.selectedId" @change="selectCollection($event.target.value)">
-        <option v-for="c in collections.items" :key="c.id" :value="c.id">{{ c.name }}</option>
-      </select>
+      <CollectionPicker @change="load" />
       <TagFilterChip :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
-      <div class="view-toggle">
-        <button type="button" value="tiers" :class="{ active: view === 'tiers' }" @click="view = 'tiers'">
-          Tiers
-        </button>
-        <button type="button" value="list" :class="{ active: view === 'list' }" @click="view = 'list'">
-          List
-        </button>
-      </div>
-      <a :href="exportUrl('markdown')" download>Export Markdown</a>
-      <a :href="exportUrl('json')" download>Export JSON</a>
+      <SegmentedControl v-model="view" :options="VIEW_OPTIONS" class="view-toggle" />
+      <a class="export-link" :href="exportUrl('markdown')" download>Export Markdown</a>
+      <a class="export-link" :href="exportUrl('json')" download>Export JSON</a>
     </header>
 
     <div v-if="view === 'tiers'" class="tier-rows">
@@ -82,14 +81,14 @@ onMounted(async () => {
         :entries="group.entries"
       />
 
-      <button
+      <UiButton
         v-if="notExperienced.length > 0 && !notExperiencedExpanded"
-        type="button"
+        variant="ghost"
         class="not-experienced-toggle"
         @click="notExperiencedExpanded = true"
       >
         Show {{ notExperienced.length }} not interacted with ▾
-      </button>
+      </UiButton>
 
       <LeaderboardTierRow
         v-if="notExperienced.length > 0 && notExperiencedExpanded"
@@ -101,7 +100,7 @@ onMounted(async () => {
       <ul v-if="notExperienced.length > 0 && notExperiencedExpanded" class="not-experienced-actions">
         <li v-for="entry in notExperienced" :key="entry.id">
           {{ entry.title }}
-          <button type="button" @click="markExperienced(entry.id)">Mark as experienced</button>
+          <UiButton variant="ghost" size="sm" @click="markExperienced(entry.id)">Mark as experienced</UiButton>
         </li>
       </ul>
     </div>
@@ -139,27 +138,14 @@ onMounted(async () => {
   margin-right: auto;
 }
 
-.view-toggle {
-  display: inline-flex;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-button);
-  border-radius: 9px;
-  padding: 2px;
-}
-
-.view-toggle button {
-  border: none;
+.export-link {
   background: transparent;
+  border: 1px solid var(--border-button);
   color: var(--text-muted);
-  padding: 6px 12px;
-  border-radius: 7px;
+  border-radius: 9px;
+  padding: 7px 12px;
   font-size: 12.5px;
-  cursor: pointer;
-}
-
-.view-toggle button.active {
-  background: var(--accent);
-  color: var(--text-on-accent);
+  text-decoration: none;
 }
 
 .tier-rows,
@@ -167,17 +153,6 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.not-experienced-toggle {
-  align-self: flex-start;
-  background: transparent;
-  border: 1px solid var(--border-button);
-  color: var(--text-muted);
-  border-radius: 9px;
-  padding: 7px 12px;
-  font-size: 12.5px;
-  cursor: pointer;
 }
 
 .not-experienced-actions {
