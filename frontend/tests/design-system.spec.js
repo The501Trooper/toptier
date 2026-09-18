@@ -27,25 +27,27 @@ const rel = (f) => f.slice(SRC.length + 1).replace(/\\/g, '/')
 // controls because its submit handlers read fields directly off the form
 // element (form.media_type.value, form.default_media_type.value,
 // form.file.files[0]) and rely on native form submission via
-// requestSubmit(). Converting them to UiSelect/UiButton would change that
-// behavior, which is out of scope for the guardrail. The exemption below is
-// narrow: it only excuses a <select> that carries a name= attribute (i.e. is
-// read back off the form by name) and the single hidden native submit
-// <button class="hidden-submit"> that requestSubmit() targets in the
-// dropzone form — every other bare <button>/<select> in views/ still fails
-// the build.
-const BARE_ELEMENT_RE = /<(button|select)\b[^>]*>/g
+// requestSubmit(). Converting them to UiSelect/UiInput/UiButton would change
+// that behavior, which is out of scope for the guardrail. The exemption is
+// keyed to the file, not to any attribute on the tag — every bare
+// <button>/<select>/<input>/<textarea> in views/ImportView.vue is excused,
+// and everywhere else (views/ and components/ alike) a bare element of these
+// kinds fails the build regardless of what attributes it carries. src/ui/
+// itself is exempt by construction — it's the layer that necessarily wraps
+// native elements.
+const BARE_ELEMENT_RE = /<(button|select|input|textarea)\b[^>]*>/g
+const IMPORT_VIEW_EXEMPT_FILE = 'views/ImportView.vue'
 
-function isExemptBareElement(tag) {
-  if (/^<select\b[^>]*\sname=/.test(tag)) return true
-  if (/^<button\b[^>]*\bclass="hidden-submit"/.test(tag)) return true
-  return false
+function isExemptBareElement(file) {
+  return rel(file) === IMPORT_VIEW_EXEMPT_FILE
 }
 
 describe('design system', () => {
   it('defines colors only in tokens.css', () => {
+    const COLOR_LITERAL_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/
+
     const offenders = vueFiles
-      .filter((file) => /#[0-9a-fA-F]{3,8}\b/.test(readFileSync(file, 'utf8')))
+      .filter((file) => COLOR_LITERAL_RE.test(readFileSync(file, 'utf8')))
       .map(rel)
 
     expect(
@@ -55,20 +57,21 @@ describe('design system', () => {
     ).toEqual([])
   })
 
-  it('builds views from ui/ primitives rather than bare elements', () => {
+  it('builds views and components from ui/ primitives rather than bare elements', () => {
     const offenders = vueFiles
-      .filter((file) => rel(file).startsWith('views/'))
+      .filter((file) => rel(file).startsWith('views/') || rel(file).startsWith('components/'))
+      .filter((file) => !isExemptBareElement(file))
       .filter((file) => {
         const template = readFileSync(file, 'utf8').split('<style')[0]
         const tags = template.match(BARE_ELEMENT_RE) || []
-        return tags.some((tag) => !isExemptBareElement(tag))
+        return tags.length > 0
       })
       .map(rel)
 
     expect(
       offenders,
-      `Bare <button> or <select> found in ${offenders.join(', ')}. ` +
-        'Views compose UiButton/UiSelect from src/ui/ instead of styling native elements.',
+      `Bare <button>, <select>, <input> or <textarea> found in ${offenders.join(', ')}. ` +
+        'Views and components compose UiButton/UiSelect/UiInput from src/ui/ instead of styling native elements.',
     ).toEqual([])
   })
 
