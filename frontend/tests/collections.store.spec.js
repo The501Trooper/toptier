@@ -109,4 +109,79 @@ describe('useCollectionsStore', () => {
 
     expect(store.selectedId).toBe(2)
   })
+
+  describe('selection persistence', () => {
+    beforeEach(() => {
+      localStorage.clear()
+    })
+
+    it('select() remembers the choice across a reload', async () => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const first = useCollectionsStore()
+      await first.load()
+      first.select(2)
+
+      // A reload is a fresh store against the same browser storage.
+      setActivePinia(createPinia())
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(makeCollectionsList()))
+      const reloaded = useCollectionsStore()
+      await reloaded.load()
+
+      expect(reloaded.selectedId).toBe(2)
+    })
+
+    it('falls back to the first collection when the remembered one is gone', async () => {
+      localStorage.setItem('mediaranker.selectedCollectionId', '99')
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+
+      await store.load()
+
+      // A dangling id would scope every request to a collection that no
+      // longer exists, which the API answers with a 404.
+      expect(store.selectedId).toBe(1)
+    })
+
+    it('survives storage being unavailable', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('storage disabled')
+      })
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('storage disabled')
+      })
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+
+      await store.load()
+      store.select(2)
+
+      expect(store.selectedId).toBe(2)
+    })
+
+    it('remembers a newly created collection, not the previous selection', async () => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+      await store.load()
+
+      const created = { id: 7, name: 'Books', media_type: 'book', item_count: 0 }
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(created))
+      await store.create('Books', 'book')
+
+      expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBe('7')
+    })
+
+    it('forgets a collection that gets deleted', async () => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+      await store.load()
+      store.select(1)
+
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(null))
+      await store.remove(1)
+
+      // Otherwise the next reload restores a selection pointing at a
+      // collection the user just destroyed.
+      expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBe('2')
+    })
+  })
 })

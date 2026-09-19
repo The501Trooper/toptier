@@ -37,3 +37,68 @@ def test_cannot_access_another_users_collection(auth_client, client):
 def test_collections_require_auth(client):
     resp = client.get("/api/collections")
     assert resp.status_code == 401
+
+
+def test_delete_collection_reclaims_its_media_and_session(auth_client, session):
+    """Deleting a collection must not leave rows behind that nothing can reach.
+
+    MediaItem rows are keyed independently of collections, so deleting a
+    collection used to strand every item it owned: reachable by no query the
+    app makes, but still counting against the table forever.
+    """
+    from sqlmodel import select
+
+    from app.models import ActiveSession, CollectionItem, MediaItem
+
+    collection_id = auth_client.post(
+        "/api/collections", json={"name": "Movies", "media_type": "movie"}
+    ).json()["id"]
+
+    for title in ("Dune", "Arrival"):
+        auth_client.post(
+            "/api/media",
+            json={"title": title, "media_type": "movie", "collection_id": collection_id, "tags": []},
+        )
+
+    # Requesting a matchup is what creates the ActiveSession row.
+    auth_client.get(f"/api/matchup?collection_id={collection_id}")
+
+    assert len(session.exec(select(MediaItem)).all()) == 2
+    assert len(session.exec(select(ActiveSession)).all()) == 1
+
+    assert auth_client.delete(f"/api/collections/{collection_id}").status_code == 204
+
+    assert session.exec(select(MediaItem)).all() == []
+    assert session.exec(select(CollectionItem)).all() == []
+    assert session.exec(select(ActiveSession)).all() == []
+
+
+def test_delete_collection_keeps_media_shared_with_another_collection(auth_client, session):
+    """An item still held by a surviving collection is not reclaimed.
+
+    There is no HTTP route for adding an existing item to a second collection,
+    so the link is made directly — the sharing it represents is real, and
+    reclamation must respect it.
+    """
+    from sqlmodel import select
+
+    from app.collection_items import get_or_create_collection_item
+    from app.models import MediaItem
+
+    keep_id = auth_client.post(
+        "/api/collections", json={"name": "Keep", "media_type": "movie"}
+    ).json()["id"]
+    drop_id = auth_client.post(
+        "/api/collections", json={"name": "Drop", "media_type": "movie"}
+    ).json()["id"]
+
+    item_id = auth_client.post(
+        "/api/media",
+        json={"title": "Dune", "media_type": "movie", "collection_id": drop_id, "tags": []},
+    ).json()["id"]
+    get_or_create_collection_item(session, keep_id, item_id)
+
+    assert auth_client.delete(f"/api/collections/{drop_id}").status_code == 204
+
+    remaining = session.exec(select(MediaItem)).all()
+    assert [m.title for m in remaining] == ["Dune"]

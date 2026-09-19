@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from app.models import Collection, CollectionItem, MediaType
+from app.models import ActiveSession, Collection, CollectionItem, MediaItem, MediaType
 
 
 def create_collection(session: Session, user_id: int, name: str, media_type: MediaType) -> Collection:
@@ -39,10 +39,38 @@ def rename_collection(session: Session, collection: Collection, name: str) -> Co
 
 
 def delete_collection(session: Session, session_collection: Collection) -> None:
-    items = session.exec(
+    """Delete a collection and everything only it could reach.
+
+    A MediaItem is keyed independently of collections, so it can legitimately
+    be shared. Deleting only the CollectionItem links used to strand any item
+    the collection was the sole holder of: reachable by no query the app makes,
+    but resident forever. Each item is therefore reclaimed only once its last
+    remaining link is gone.
+    """
+    links = session.exec(
         select(CollectionItem).where(CollectionItem.collection_id == session_collection.id)
     ).all()
-    for item in items:
-        session.delete(item)
+    media_item_ids = {link.media_item_id for link in links}
+    for link in links:
+        session.delete(link)
+    session.flush()
+
+    for media_item_id in media_item_ids:
+        still_linked = session.exec(
+            select(CollectionItem).where(CollectionItem.media_item_id == media_item_id)
+        ).first()
+        if still_linked is None:
+            media_item = session.get(MediaItem, media_item_id)
+            if media_item is not None:
+                session.delete(media_item)
+
+    # ActiveSession carries a collection_id, so a stale row would point at a
+    # collection that no longer exists.
+    active_sessions = session.exec(
+        select(ActiveSession).where(ActiveSession.collection_id == session_collection.id)
+    ).all()
+    for active_session in active_sessions:
+        session.delete(active_session)
+
     session.delete(session_collection)
     session.commit()
