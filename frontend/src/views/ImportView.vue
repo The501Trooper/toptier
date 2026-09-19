@@ -107,15 +107,24 @@ async function runConnector(name) {
   }
 }
 
+// form.fieldName only resolves because a named control shadows the form's own
+// properties, which is fragile (a field named `action`, `submit` or `title`
+// collides with a real HTMLFormElement member) and unsupported outside a
+// browser. elements.namedItem is the explicit lookup and behaves the same.
+function field(form, name) {
+  return form.elements.namedItem(name)
+}
+
 async function uploadFile(event) {
   const form = event.target
-  const file = form.file.files[0]
+  const file = field(form, 'file').files[0]
   if (!file || !collections.selectedId) return
   const body = new FormData()
   body.append('file', file)
   body.append('collection_id', collections.selectedId)
-  if (form.default_media_type.value) {
-    body.append('default_media_type', form.default_media_type.value)
+  const defaultMediaType = field(form, 'default_media_type').value
+  if (defaultMediaType) {
+    body.append('default_media_type', defaultMediaType)
   }
   try {
     const result = await post('/ingest/file', body)
@@ -136,20 +145,21 @@ function onDrop(event) {
 async function addManually(event) {
   const form = event.target
   if (!collections.selectedId) return
-  const tags = form.tags.value
-    .split(',')
+  const title = field(form, 'title').value
+  const tags = field(form, 'tags')
+    .value.split(',')
     .map((t) => t.trim())
     .filter(Boolean)
   try {
     await post('/media', {
-      title: form.title.value,
-      media_type: form.media_type.value,
+      title,
+      media_type: field(form, 'media_type').value,
       collection_id: collections.selectedId,
       tags,
-      poster_url: form.poster_url.value || null,
-      summary: form.summary.value || null,
+      poster_url: field(form, 'poster_url').value || null,
+      summary: field(form, 'summary').value || null,
     })
-    manualStatus.value = `Added "${form.title.value}".`
+    manualStatus.value = `Added "${title}".`
     form.reset()
   } catch (err) {
     manualStatus.value = err.body?.detail || 'Failed to add item.'

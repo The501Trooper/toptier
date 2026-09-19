@@ -1,0 +1,159 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import ImportView from '../src/views/ImportView.vue'
+
+// ImportView's submit handlers read their fields off the form element by name
+// (form.title.value, form.file.files[0], ...) rather than through v-model.
+// That is deliberate — see UI_CONVENTIONS.md — but it means a refactor can
+// silently detach a field and no other test would notice.
+
+const collectionsList = [{ id: 1, name: 'Movies', media_type: 'movie', item_count: 3 }]
+
+function jsonResponse(body) {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Map([['content-type', 'application/json']]),
+    json: async () => body,
+  }
+}
+
+const stubs = { RouterLink: { template: '<a><slot /></a>', props: ['to'] } }
+
+function mountView() {
+  return mount(ImportView, { global: { plugins: [createPinia()], stubs } })
+}
+
+function routeFetch(overrides = {}) {
+  return vi.fn((url) => {
+    const target = String(url)
+    if (target.includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+    if (target.includes('/integrations/plex/connection')) {
+      return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
+    }
+    for (const [fragment, body] of Object.entries(overrides)) {
+      if (target.includes(fragment)) return Promise.resolve(jsonResponse(body))
+    }
+    return Promise.resolve(jsonResponse({}))
+  })
+}
+
+describe('ImportView', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    global.fetch = routeFetch()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps every field its submit handlers read by name', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    // If any of these stops being a native named control, manual-add or
+    // file-upload breaks with no other failing test.
+    for (const name of ['file', 'default_media_type', 'title', 'media_type', 'tags', 'poster_url', 'summary']) {
+      expect(wrapper.find(`[name="${name}"]`).exists(), `missing field: ${name}`).toBe(true)
+    }
+  })
+
+  it('adds a manual item with its tags split and trimmed', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = routeFetch({ '/media': { id: 9 } })
+
+    await wrapper.find('[name="title"]').setValue('Dune')
+    await wrapper.find('[name="tags"]').setValue(' scifi , epic ,, ')
+    const manualForm = wrapper.find('[name="title"]').element.form
+    await wrapper.findAll('form').find((f) => f.element === manualForm).trigger('submit.prevent')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/media'))
+    expect(call).toBeTruthy()
+    expect(JSON.parse(call[1].body)).toMatchObject({
+      title: 'Dune',
+      collection_id: 1,
+      tags: ['scifi', 'epic'],
+    })
+  })
+
+  it('sends optional manual fields as null rather than empty strings', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = routeFetch({ '/media': { id: 9 } })
+
+    await wrapper.find('[name="title"]').setValue('Dune')
+    const manualForm = wrapper.find('[name="title"]').element.form
+    await wrapper.findAll('form').find((f) => f.element === manualForm).trigger('submit.prevent')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/media'))
+    expect(JSON.parse(call[1].body)).toMatchObject({ poster_url: null, summary: null })
+  })
+
+  it('reports how many items a file import brought in', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = routeFetch({ '/ingest/file': { imported: [1, 2, 3], errors: [] } })
+
+    const fileInput = wrapper.find('[name="file"]')
+    const file = new File(['[]'], 'list.json', { type: 'application/json' })
+    Object.defineProperty(fileInput.element, 'files', { value: [file], configurable: true })
+
+    await wrapper.findAll('form').find((f) => f.element === fileInput.element.form).trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Imported 3 items, 0 errors.')
+  })
+
+  it('surfaces the API message when an import fails', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/ingest/file')) {
+        return Promise.resolve({
+          ok: false,
+          status: 400,
+          headers: new Map([['content-type', 'application/json']]),
+          json: async () => ({ detail: 'Unsupported file type' }),
+        })
+      }
+      return Promise.resolve(jsonResponse(collectionsList))
+    })
+
+    const fileInput = wrapper.find('[name="file"]')
+    const file = new File(['x'], 'list.doc')
+    Object.defineProperty(fileInput.element, 'files', { value: [file], configurable: true })
+
+    await wrapper.findAll('form').find((f) => f.element === fileInput.element.form).trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Unsupported file type')
+  })
+
+  it('does not import a file when no collection is selected', async () => {
+    global.fetch = vi.fn(() => Promise.resolve(jsonResponse([])))
+    const wrapper = mountView()
+    await flushPromises()
+
+    const fileInput = wrapper.find('[name="file"]')
+    const file = new File(['[]'], 'list.json')
+    Object.defineProperty(fileInput.element, 'files', { value: [file], configurable: true })
+
+    global.fetch = routeFetch({ '/ingest/file': { imported: [], errors: [] } })
+    await wrapper.findAll('form').find((f) => f.element === fileInput.element.form).trigger('submit.prevent')
+    await flushPromises()
+
+    // Every ingest route requires a collection_id, so sending one without a
+    // selection would just be a 422.
+    expect(global.fetch.mock.calls.some(([url]) => String(url).includes('/ingest/file'))).toBe(false)
+  })
+})
