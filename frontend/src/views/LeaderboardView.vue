@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { get, patch } from '../api/client'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
+import NoCollectionsNotice from '../components/NoCollectionsNotice.vue'
 import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
 import { useCollectionsStore } from '../stores/collections'
@@ -68,7 +69,9 @@ onMounted(async () => {
       <UiButton class="export-link" variant="ghost" :href="exportUrl('json')" download>Export JSON</UiButton>
     </header>
 
-    <div v-if="view === 'tiers'" class="tier-rows">
+    <NoCollectionsNotice v-if="collections.loaded && collections.items.length === 0" />
+
+    <div v-else-if="view === 'tiers'" class="tier-rows">
       <LeaderboardTierRow
         v-for="group in tierGroups"
         :key="group.tierLetter"

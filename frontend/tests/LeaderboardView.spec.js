@@ -96,4 +96,14 @@ describe('LeaderboardView', () => {
     expect(leaderboardCall).toBeTruthy()
     expect(leaderboardCall[0]).toContain('collection_id=2')
   })
+
+  it('shows a next step instead of a blank screen when there are no collections', async () => {
+    global.fetch = vi.fn(() => Promise.resolve(jsonResponse([])))
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    // A brand-new account has no collections; the old code returned early and
+    // rendered nothing at all, leaving the user with no way forward.
+    expect(wrapper.findComponent({ name: 'NoCollectionsNotice' }).exists()).toBe(true)
+  })
 })

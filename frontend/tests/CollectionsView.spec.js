@@ -83,15 +83,43 @@ describe('CollectionsView', () => {
     expect(wrapper.findAll('.collection-row')[0].find('.collection-name').text()).toBe('Renamed Movies')
   })
 
-  it('clicking Delete calls remove', async () => {
+  function clickByText(row, text) {
+    return row.findAll('button').find((b) => b.text() === text).trigger('click')
+  }
+
+  it('the first Delete click asks for confirmation instead of deleting', async () => {
     const wrapper = mount(CollectionsView, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     global.fetch = vi.fn().mockResolvedValue(jsonResponse(null))
 
     const firstRow = wrapper.findAll('.collection-row')[0]
-    const deleteButton = firstRow.findAll('button').find((b) => b.text() === 'Delete')
-    await deleteButton.trigger('click')
+    await clickByText(firstRow, 'Delete')
+    await flushPromises()
+
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.collection-row')).toHaveLength(2)
+  })
+
+  it('names the collection and its size in the confirmation', async () => {
+    const wrapper = mount(CollectionsView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    await clickByText(wrapper.findAll('.collection-row')[0], 'Delete')
+
+    // The item count is what makes the consequence legible.
+    expect(wrapper.find('.confirm-delete').text()).toBe('Delete Movies and 3 ratings?')
+  })
+
+  it('confirming the second click deletes', async () => {
+    const wrapper = mount(CollectionsView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    const firstRow = wrapper.findAll('.collection-row')[0]
+    await clickByText(firstRow, 'Delete')
+
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(null))
+    await clickByText(wrapper.findAll('.collection-row')[0], 'Confirm delete')
     await flushPromises()
 
     expect(global.fetch).toHaveBeenCalledWith(
@@ -99,5 +127,33 @@ describe('CollectionsView', () => {
       expect.objectContaining({ method: 'DELETE' }),
     )
     expect(wrapper.findAll('.collection-row')).toHaveLength(1)
+  })
+
+  it('cancelling the confirmation deletes nothing and restores the row', async () => {
+    const wrapper = mount(CollectionsView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    await clickByText(wrapper.findAll('.collection-row')[0], 'Delete')
+
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(null))
+    await clickByText(wrapper.findAll('.collection-row')[0], 'Cancel')
+    await flushPromises()
+
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(wrapper.find('.confirm-delete').exists()).toBe(false)
+    expect(wrapper.findAll('.collection-row')).toHaveLength(2)
+  })
+
+  it('asking to delete a second collection cancels the first prompt', async () => {
+    const wrapper = mount(CollectionsView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    await clickByText(wrapper.findAll('.collection-row')[0], 'Delete')
+    await clickByText(wrapper.findAll('.collection-row')[1], 'Delete')
+
+    // Only one row may be armed at a time, so a stray click cannot leave an
+    // unnoticed confirm sitting on a different collection.
+    expect(wrapper.findAll('.confirm-delete')).toHaveLength(1)
+    expect(wrapper.find('.confirm-delete').text()).toBe('Delete Games and 1 ratings?')
   })
 })

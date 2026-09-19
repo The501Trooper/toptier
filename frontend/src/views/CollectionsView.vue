@@ -12,6 +12,7 @@ const newName = ref('')
 const newMediaType = ref('movie')
 const renamingId = ref(null)
 const renameValue = ref('')
+const confirmingDeleteId = ref(null)
 const error = ref('')
 
 const MEDIA_TYPES = [
@@ -50,10 +51,18 @@ async function confirmRename() {
   }
 }
 
+// Deleting a collection destroys every rating in it and cannot be undone, so
+// it takes two clicks. Kept inline rather than using window.confirm(), which
+// blocks the page and cannot be driven by the browser tests.
+function askToDelete(collection) {
+  confirmingDeleteId.value = collection.id
+}
+
 async function removeCollection(id) {
   error.value = ''
   try {
     await collections.remove(id)
+    confirmingDeleteId.value = null
   } catch (err) {
     error.value = err.body?.detail || 'Failed to delete collection.'
   }
@@ -84,11 +93,16 @@ async function removeCollection(id) {
             <UiButton size="sm" @click="confirmRename">Save</UiButton>
             <UiButton size="sm" variant="ghost" @click="renamingId = null">Cancel</UiButton>
           </template>
+          <template v-else-if="confirmingDeleteId === collection.id">
+            <span class="confirm-delete">Delete {{ collection.name }} and {{ collection.item_count }} ratings?</span>
+            <UiButton size="sm" variant="danger" @click="removeCollection(collection.id)">Confirm delete</UiButton>
+            <UiButton size="sm" variant="ghost" @click="confirmingDeleteId = null">Cancel</UiButton>
+          </template>
           <template v-else>
             <span class="collection-name">{{ collection.name }}</span>
             <span class="collection-meta">{{ collection.media_type }} · {{ collection.item_count }} items</span>
             <UiButton size="sm" @click="startRename(collection)">Rename</UiButton>
-            <UiButton size="sm" variant="danger" @click="removeCollection(collection.id)">Delete</UiButton>
+            <UiButton size="sm" variant="danger" @click="askToDelete(collection)">Delete</UiButton>
           </template>
         </li>
       </ul>
@@ -144,6 +158,12 @@ form {
 .collection-meta {
   color: var(--text-muted);
   flex: 1;
+}
+
+.confirm-delete {
+  flex: 1;
+  color: var(--danger-text);
+  font-weight: 600;
 }
 
 .error {

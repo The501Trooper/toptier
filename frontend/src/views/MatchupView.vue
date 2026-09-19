@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 
 import CollectionPicker from '../components/CollectionPicker.vue'
 import MatchupCard from '../components/MatchupCard.vue'
+import NoCollectionsNotice from '../components/NoCollectionsNotice.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
 import { useCollectionsStore } from '../stores/collections'
 import { useMatchupStore } from '../stores/matchup'
@@ -59,7 +60,9 @@ function handleKeydown(event) {
       />
     </header>
 
-    <p v-if="matchup.error" class="error">{{ matchup.error }}</p>
+    <NoCollectionsNotice v-if="collections.loaded && collections.items.length === 0" />
+
+    <p v-else-if="matchup.error" class="error">{{ matchup.error }}</p>
 
     <div v-else class="vs-area">
       <template v-for="(item, index) in matchup.items" :key="item.id">
