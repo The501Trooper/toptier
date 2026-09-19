@@ -1,16 +1,25 @@
 <script setup>
+import { usePosterFallback } from '../composables/usePosterFallback'
 import TierBadge from './TierBadge.vue'
 
 defineProps({
   entry: { type: Object, required: true },
   rank: { type: Number, required: true },
 })
+
+const { showPoster, markFailed } = usePosterFallback()
 </script>
 
 <template>
   <div class="list-row">
     <span class="rank" :class="{ top: rank <= 3 }">{{ rank }}</span>
-    <img v-if="entry.poster_url" :src="entry.poster_url" :alt="entry.title" class="thumb" />
+    <img
+      v-if="showPoster(entry.poster_url)"
+      :src="entry.poster_url"
+      :alt="entry.title"
+      class="thumb"
+      @error="markFailed(entry.poster_url)"
+    />
     <div v-else class="thumb-placeholder">{{ entry.media_type }}</div>
     <div class="info">
       <span class="title">{{ entry.title }}</span>

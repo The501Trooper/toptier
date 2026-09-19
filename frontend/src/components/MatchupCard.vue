@@ -1,4 +1,5 @@
 <script setup>
+import { usePosterFallback } from '../composables/usePosterFallback'
 import UiButton from '../ui/UiButton.vue'
 
 const props = defineProps({
@@ -7,11 +8,19 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['pick', 'not-experienced'])
+
+const { showPoster, markFailed } = usePosterFallback()
 </script>
 
 <template>
   <div class="matchup-card" :class="{ selected }">
-    <img v-if="item.poster_url" :src="item.poster_url" :alt="item.title" class="poster" />
+    <img
+      v-if="showPoster(item.poster_url)"
+      :src="item.poster_url"
+      :alt="item.title"
+      class="poster"
+      @error="markFailed(item.poster_url)"
+    />
     <div v-else class="poster-placeholder">{{ item.media_type }}</div>
 
     <div class="metadata">

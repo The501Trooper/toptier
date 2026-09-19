@@ -243,6 +243,11 @@ async function copyRankedList() {
 .export-dropdown .export-item {
   width: 100%;
   justify-content: flex-start;
+  /* justify-content places the text run within the button; it says nothing
+     about how that run's own lines align once the label wraps. Without this,
+     "Copy ranked list to clipboard" centres both its lines while the
+     single-line items above stay left-aligned. */
+  text-align: left;
   text-decoration: none;
   padding: 6px 8px;
   border-radius: 6px;

@@ -1,4 +1,6 @@
 <script setup>
+import { usePosterFallback } from '../composables/usePosterFallback'
+
 const TIER_FLOORS = { S: '2400+', A: '2100+', B: '1800+', C: '<1800' }
 
 defineProps({
@@ -7,6 +9,8 @@ defineProps({
   entries: { type: Array, required: true },
   danger: { type: Boolean, default: false },
 })
+
+const { showPoster, markFailed } = usePosterFallback()
 </script>
 
 <template>
@@ -18,7 +22,12 @@ defineProps({
     <div class="tier-track">
       <div v-for="(entry, index) in entries" :key="entry.id" class="poster-thumb">
         <span v-if="tierLetter === 'S' && index < 3" class="rank-badge">{{ index + 1 }}</span>
-        <img v-if="entry.poster_url" :src="entry.poster_url" :alt="entry.title" />
+        <img
+          v-if="showPoster(entry.poster_url)"
+          :src="entry.poster_url"
+          :alt="entry.title"
+          @error="markFailed(entry.poster_url)"
+        />
         <div v-else class="poster-thumb-placeholder">{{ entry.title }}</div>
       </div>
     </div>

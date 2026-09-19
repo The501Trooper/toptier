@@ -45,4 +45,17 @@ describe('MatchupCard', () => {
     const wrapper = mount(MatchupCard, { props: { item: withPoster } })
     expect(wrapper.find('img').attributes('src')).toBe('http://example/dune.jpg')
   })
+
+  it('falls back to the placeholder when the poster url fails to load', async () => {
+    const withPoster = { ...item, poster_url: 'http://example/dead.jpg' }
+    const wrapper = mount(MatchupCard, { props: { item: withPoster } })
+
+    expect(wrapper.find('img').exists()).toBe(true)
+    await wrapper.find('img').trigger('error')
+
+    // A dead url used to render as raw alt text, which reads as a bug rather
+    // than a missing image.
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('.poster-placeholder').text()).toBe('movie')
+  })
 })
