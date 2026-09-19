@@ -102,3 +102,64 @@ def test_delete_collection_keeps_media_shared_with_another_collection(auth_clien
 
     remaining = session.exec(select(MediaItem)).all()
     assert [m.title for m in remaining] == ["Dune"]
+
+
+def test_collection_tags_lists_distinct_tags_in_use(auth_client):
+    """The tag filter is free text, so the UI needs the tags actually present."""
+    collection_id = auth_client.post(
+        "/api/collections", json={"name": "Movies", "media_type": "movie"}
+    ).json()["id"]
+
+    for title, tags in (("Dune", ["scifi", "epic"]), ("Arrival", ["scifi"]), ("Heat", ["crime"])):
+        auth_client.post(
+            "/api/media",
+            json={"title": title, "media_type": "movie", "collection_id": collection_id, "tags": tags},
+        )
+
+    resp = auth_client.get(f"/api/collections/{collection_id}/tags")
+    assert resp.status_code == 200
+    # Sorted and de-duplicated: "scifi" appears on two items but once here.
+    assert resp.json() == ["crime", "epic", "scifi"]
+
+
+def test_collection_tags_is_scoped_to_the_collection(auth_client):
+    movies = auth_client.post(
+        "/api/collections", json={"name": "Movies", "media_type": "movie"}
+    ).json()["id"]
+    games = auth_client.post(
+        "/api/collections", json={"name": "Games", "media_type": "game"}
+    ).json()["id"]
+
+    auth_client.post(
+        "/api/media",
+        json={"title": "Dune", "media_type": "movie", "collection_id": movies, "tags": ["scifi"]},
+    )
+    auth_client.post(
+        "/api/media",
+        json={"title": "Doom", "media_type": "game", "collection_id": games, "tags": ["shooter"]},
+    )
+
+    assert auth_client.get(f"/api/collections/{movies}/tags").json() == ["scifi"]
+    assert auth_client.get(f"/api/collections/{games}/tags").json() == ["shooter"]
+
+
+def test_collection_tags_returns_empty_for_an_untagged_collection(auth_client):
+    collection_id = auth_client.post(
+        "/api/collections", json={"name": "Movies", "media_type": "movie"}
+    ).json()["id"]
+    auth_client.post(
+        "/api/media",
+        json={"title": "Dune", "media_type": "movie", "collection_id": collection_id, "tags": []},
+    )
+
+    assert auth_client.get(f"/api/collections/{collection_id}/tags").json() == []
+
+
+def test_collection_tags_requires_ownership(auth_client, client):
+    collection_id = auth_client.post(
+        "/api/collections", json={"name": "Movies", "media_type": "movie"}
+    ).json()["id"]
+
+    client.post("/api/auth/register", json={"username": "other", "password": "secret123"})
+    client.post("/api/auth/login", json={"username": "other", "password": "secret123"})
+    assert client.get(f"/api/collections/{collection_id}/tags").status_code == 404

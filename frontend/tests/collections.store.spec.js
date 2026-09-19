@@ -25,6 +25,9 @@ describe('useCollectionsStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     collectionsList = makeCollectionsList()
+    // The store now persists the selection, so without this a test that
+    // selects a collection leaks that choice into every test after it.
+    localStorage.clear()
   })
 
   afterEach(() => {
@@ -182,6 +185,46 @@ describe('useCollectionsStore', () => {
       // Otherwise the next reload restores a selection pointing at a
       // collection the user just destroyed.
       expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBe('2')
+    })
+  })
+
+  describe('tag discovery', () => {
+    it('loadTags() fetches the tags of the selected collection', async () => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+      await store.load()
+
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(['crime', 'scifi']))
+      await store.loadTags()
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/collections/1/tags'),
+        expect.anything(),
+      )
+      expect(store.tags).toEqual(['crime', 'scifi'])
+    })
+
+    it('loadTags() clears tags and makes no request without a selection', async () => {
+      const store = useCollectionsStore()
+      store.tags = ['stale']
+      global.fetch = vi.fn()
+
+      await store.loadTags()
+
+      expect(global.fetch).not.toHaveBeenCalled()
+      expect(store.tags).toEqual([])
+    })
+
+    it('loadTags() leaves the filter usable if the request fails', async () => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+      await store.load()
+
+      global.fetch = vi.fn().mockRejectedValue(new Error('offline'))
+      await store.loadTags()
+
+      // Suggestions are a convenience; losing them must not break filtering.
+      expect(store.tags).toEqual([])
     })
   })
 })

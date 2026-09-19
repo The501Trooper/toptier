@@ -15,3 +15,7 @@ export function rename(id, name) {
 export function remove(id) {
   return del(`/collections/${id}`)
 }
+
+export function tags(id) {
+  return get(`/collections/${id}/tags`)
+}

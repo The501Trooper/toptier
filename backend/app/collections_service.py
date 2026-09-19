@@ -74,3 +74,19 @@ def delete_collection(session: Session, session_collection: Collection) -> None:
 
     session.delete(session_collection)
     session.commit()
+
+
+def list_collection_tags(session: Session, collection_id: int) -> list[str]:
+    """Distinct tags in use by a collection's items, sorted.
+
+    Tags are stored as a JSON column rather than their own table, so there is
+    nothing to SELECT DISTINCT on — the set is assembled in Python. Collections
+    here run to a few thousand items, which this handles comfortably; a tags
+    table would be the answer if that changed.
+    """
+    rows = session.exec(
+        select(MediaItem)
+        .where(CollectionItem.collection_id == collection_id)
+        .where(CollectionItem.media_item_id == MediaItem.id)
+    ).all()
+    return sorted({tag for item in rows for tag in (item.tags or [])})

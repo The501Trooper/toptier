@@ -32,6 +32,13 @@ const tierGroups = computed(() =>
   })).filter((group) => group.entries.length > 0),
 )
 
+function onCollectionChange() {
+  // Tags are per collection, so stale suggestions would point at a collection
+  // the user has just navigated away from.
+  collections.loadTags()
+  load()
+}
+
 async function load() {
   if (!collections.selectedId) return
   const params = new URLSearchParams({ collection_id: collections.selectedId })
@@ -54,6 +61,7 @@ function exportUrl(format) {
 
 onMounted(async () => {
   if (!collections.loaded) await collections.load()
+  collections.loadTags()
   load()
 })
 </script>
@@ -62,8 +70,8 @@ onMounted(async () => {
   <div class="leaderboard-view">
     <header class="header-bar">
       <h2>Leaderboard</h2>
-      <CollectionPicker @change="load" />
-      <TagFilterChip :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
+      <CollectionPicker @change="onCollectionChange" />
+      <TagFilterChip :suggestions="collections.tags" :tag="tag" @clear="tag = null; load()" @update:tag="(value) => { tag = value; load() }" />
       <SegmentedControl v-model="view" :options="VIEW_OPTIONS" class="view-toggle" />
       <UiButton class="export-link" variant="ghost" :href="exportUrl('markdown')" download>Export Markdown</UiButton>
       <UiButton class="export-link" variant="ghost" :href="exportUrl('json')" download>Export JSON</UiButton>

@@ -14,6 +14,7 @@ const collections = useCollectionsStore()
 
 onMounted(async () => {
   if (!collections.loaded) await collections.load()
+  collections.loadTags()
   matchup.loadMatchup()
   window.addEventListener('keydown', handleKeydown)
 })
@@ -21,6 +22,13 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
+
+function onCollectionChange() {
+  // Tags are per collection, so stale suggestions would point at a collection
+  // the user has just navigated away from.
+  collections.loadTags()
+  matchup.loadMatchup()
+}
 
 function setTag(value) {
   matchup.setTag(value)
@@ -52,8 +60,9 @@ function handleKeydown(event) {
 <template>
   <div class="matchup-view">
     <header class="filter-bar">
-      <CollectionPicker @change="matchup.loadMatchup()" />
+      <CollectionPicker @change="onCollectionChange" />
       <TagFilterChip
+        :suggestions="collections.tags"
         :tag="matchup.tagFilter"
         @clear="setTag(null)"
         @update:tag="setTag"

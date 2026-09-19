@@ -30,6 +30,7 @@ export const useCollectionsStore = defineStore('collections', {
   state: () => ({
     items: [],
     selectedId: null,
+    tags: [],
     loaded: false,
   }),
   getters: {
@@ -48,6 +49,20 @@ export const useCollectionsStore = defineStore('collections', {
         const remembered = readStoredSelection()
         const exists = this.items.some((c) => c.id === remembered)
         this.selectedId = exists ? remembered : this.items[0].id
+      }
+    },
+    // The tag filter is free text, so the UI needs to know which tags the
+    // selected collection actually uses. Suggestions are a convenience: a
+    // failure here must never stop the user typing a tag by hand.
+    async loadTags() {
+      if (!this.selectedId) {
+        this.tags = []
+        return
+      }
+      try {
+        this.tags = await collectionsApi.tags(this.selectedId)
+      } catch {
+        this.tags = []
       }
     },
     select(id) {

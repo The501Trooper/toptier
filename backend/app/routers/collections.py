@@ -5,6 +5,7 @@ from app.collections_service import (
     create_collection,
     delete_collection,
     get_owned_collection_or_404,
+    list_collection_tags,
     list_collections_with_counts,
     rename_collection,
 )
@@ -62,3 +63,13 @@ def delete(
 ):
     collection = get_owned_collection_or_404(session, user.id, collection_id)
     delete_collection(session, collection)
+
+
+@router.get("/{collection_id}/tags", response_model=list[str])
+def list_tags(
+    collection_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    get_owned_collection_or_404(session, user.id, collection_id)
+    return list_collection_tags(session, collection_id)
