@@ -4,16 +4,21 @@ Open work found while testing the running app in a browser on 2026-09-18.
 Each entry records the symptom, the root cause, where it lives, and a
 suggested fix, so the task can be picked up without re-investigating.
 
-Fixed already (branch `fix/ui-wiring-gaps`, commit `e083f6c`): the 204
-delete-collection parse failure, the missing `collection_id` on nav-rail
-exports, and swallowed rename/delete errors. Those are not repeated here.
+Fixed already, not repeated here: the 204 delete-collection parse failure,
+the missing `collection_id` on nav-rail exports, and swallowed rename/delete
+errors (commit `e083f6c`); the whole UI consistency effort (see
+`docs/superpowers/specs/2026-09-18-ui-consistency-design.md`).
+
+**Both P1s and both P2s below are now fixed** — commits `94e18f1` and
+`e4c4c63`. Their entries are kept, marked DONE, because the reasoning is
+worth having when the same class of bug recurs. Only the P3s remain open.
 
 Priority is about user impact, not effort:
 **P1** data loss or a dead end · **P2** visible breakage · **P3** polish.
 
 ---
 
-## P1 — Deleting a collection has no confirmation
+## DONE — P1 — Deleting a collection has no confirmation
 
 **Symptom.** One click on `Delete` in Collections destroys a collection and
 every rating in it. There is no confirmation, no undo, and no toast. The
@@ -37,7 +42,7 @@ count is what makes the consequence legible.
 
 ---
 
-## P1 — A brand-new user lands on a dead end
+## DONE — P1 — A brand-new user lands on a dead end
 
 **Symptom.** A newly registered user sees an empty Matchup screen: an empty
 collection dropdown, no items, no error, no instruction. Nothing tells them
@@ -67,7 +72,7 @@ the primary action.
 
 ---
 
-## P2 — Collection selection resets on page reload
+## DONE — P2 — Collection selection resets on page reload
 
 **Symptom.** Pick a collection, press F5, and you are back on the first one.
 In-app navigation keeps the choice; a reload loses it.
@@ -84,7 +89,7 @@ the selected collection, reload, and it falls back cleanly.
 
 ---
 
-## P2 — Deleting a collection orphans its media items
+## DONE — P2 — Deleting a collection orphans its media items
 
 **Symptom.** `MediaItem` rows outlive the collection that held them. After
 deleting a 4-item test collection, all 4 items remained in `mediaitem` with
@@ -146,8 +151,41 @@ the existing placeholder. Fixes this item and every future dead link.
 
 ---
 
-## P3 — UI inconsistency
+## DONE — UI inconsistency
 
-Tracked separately and in detail, since it is a body of work rather than a
-single repair: see
+Delivered: a base element layer, a `src/ui/` primitive layer, `CollectionPicker`,
+all views refactored onto them, `frontend/UI_CONVENTIONS.md`, and a CI guardrail
+(`frontend/tests/design-system.spec.js`) that fails the build on drift. Spec:
 `docs/superpowers/specs/2026-09-18-ui-consistency-design.md`.
+
+---
+
+## P3 — No visual-regression coverage
+
+**Symptom.** Nothing tests how the UI *looks*. During the consistency refactor a
+button lost `align-self: flex-start` and stretched to full width; 61 passing
+tests, three task reviews and a whole-branch review all missed it. It was caught
+only by comparing screenshots by eye.
+
+**Root cause.** The suite asserts behavior and structure, never rendered layout.
+
+**Suggested fix.** Now worth doing, which it was not before: the primitive layer
+gives a small, stable set of components to snapshot. Consider Playwright
+screenshot assertions on the five views plus the `ui/` primitives at two widths.
+
+**Note.** The guardrail added in the consistency work catches *drift* (raw
+colors, bare controls, unused primitives) but by design says nothing about
+whether a layout still looks right.
+
+---
+
+## P3 — Export dropdown item alignment
+
+**Symptom.** In the nav-rail export menu, "Copy ranked list to clipboard" renders
+centered while the two export links above it stay left-aligned.
+
+**Root cause.** `UiButton` uses `display: inline-flex; justify-content: center`,
+whereas the rule it replaced set `text-align: left`.
+
+**Suggested fix.** One declaration on `.export-item` in `NavRail.vue`. Purely
+cosmetic; noted so it is not rediscovered as a mystery.
