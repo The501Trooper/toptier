@@ -9,9 +9,10 @@ the missing `collection_id` on nav-rail exports, and swallowed rename/delete
 errors (commit `e083f6c`); the whole UI consistency effort (see
 `docs/superpowers/specs/2026-09-18-ui-consistency-design.md`).
 
-**Both P1s and both P2s below are now fixed** — commits `94e18f1` and
-`e4c4c63`. Their entries are kept, marked DONE, because the reasoning is
-worth having when the same class of bug recurs. Only the P3s remain open.
+**Everything below is fixed except one item.** Entries are kept, marked
+DONE, because the reasoning is worth having when the same class of bug
+recurs. The one open item is visual-regression coverage, which needs a new
+dependency and a judgement call about CI — see its entry.
 
 Priority is about user impact, not effort:
 **P1** data loss or a dead end · **P2** visible breakage · **P3** polish.
@@ -118,7 +119,7 @@ collection that owns items.
 
 ---
 
-## P3 — Tag filter has no discovery
+## DONE — P3 — Tag filter has no discovery
 
 **Symptom.** The `Tags` control is a free-text box. You must already know a
 tag's exact spelling; a typo silently returns nothing.
@@ -134,7 +135,7 @@ work; keeps the single-select contract.
 
 ---
 
-## P3 — One dead poster URL
+## DONE — P3 — One dead poster URL
 
 **Symptom.** `The Matrix` renders as broken-image alt text on the
 leaderboard; other posters load.
@@ -179,7 +180,7 @@ whether a layout still looks right.
 
 ---
 
-## P3 — Export dropdown item alignment
+## DONE — P3 — Export dropdown item alignment
 
 **Symptom.** In the nav-rail export menu, "Copy ranked list to clipboard" renders
 centered while the two export links above it stay left-aligned.
@@ -189,3 +190,19 @@ whereas the rule it replaced set `text-align: left`.
 
 **Suggested fix.** One declaration on `.export-item` in `NavRail.vue`. Purely
 cosmetic; noted so it is not rediscovered as a mystery.
+
+---
+
+## Coverage note (2026-09-18)
+
+Every `.vue` file under `frontend/src/` now has tests: 118 frontend and 116
+backend. `ImportView`, `LoginView`, `NavRail`, the leaderboard rows and
+`UiCard` had none before, and `ImportView` in particular is the file that
+nearly broke twice during the consistency refactor.
+
+Writing those tests surfaced a latent fragility worth remembering.
+`ImportView`'s handlers read fields as `form.title` / `form.tags`, which
+only resolves because a named control shadows `HTMLFormElement`'s own
+properties. A field named `action`, `submit` or `title` collides with a real
+form member, and the behaviour does not exist outside a browser at all — so
+those handlers were untestable. They now use `form.elements.namedItem()`.
