@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
 import * as plexApi from '../api/plex'
+import * as steamApi from '../api/steam'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import { useCollectionsStore } from '../stores/collections'
 import UiButton from '../ui/UiButton.vue'
@@ -14,10 +15,70 @@ const connectorStatus = ref('')
 const fileStatus = ref('')
 const manualStatus = ref('')
 
-const CONNECTORS = [
-  { name: 'steam', label: 'Steam', soon: false },
-  { name: 'trakt', label: 'Trakt', soon: true },
-]
+// Steam has its own card above. Trakt remains an unimplemented stub.
+const CONNECTORS = [{ name: 'trakt', label: 'Trakt', soon: true }]
+
+const steamConnected = ref(false)
+const steamProfile = ref('')
+const steamForm = ref({ profile: '', api_key: '' })
+const steamMinPlaytime = ref(0)
+const steamEnrich = ref(false)
+const steamStatus = ref('')
+const steamBusy = ref(false)
+
+async function loadSteamConnection() {
+  const { connected, profile_input } = await steamApi.getConnection()
+  steamConnected.value = connected
+  steamProfile.value = profile_input || ''
+}
+
+async function connectSteam() {
+  steamBusy.value = true
+  steamStatus.value = 'Checking that profile...'
+  try {
+    const { profile_input } = await steamApi.connect(steamForm.value.profile, steamForm.value.api_key)
+    steamConnected.value = true
+    steamProfile.value = profile_input || steamForm.value.profile
+    steamForm.value = { profile: '', api_key: '' }
+    steamStatus.value = ''
+  } catch (err) {
+    steamStatus.value = err.body?.detail || 'Could not connect to that Steam profile.'
+  } finally {
+    steamBusy.value = false
+  }
+}
+
+async function disconnectSteam() {
+  steamBusy.value = true
+  try {
+    await steamApi.disconnect()
+    steamConnected.value = false
+    steamProfile.value = ''
+    steamStatus.value = ''
+  } catch (err) {
+    steamStatus.value = err.body?.detail || 'Failed to disconnect.'
+  } finally {
+    steamBusy.value = false
+  }
+}
+
+async function importSteamLibrary() {
+  if (!collections.selectedId) return
+  steamBusy.value = true
+  steamStatus.value = 'Reading your Steam library...'
+  try {
+    const items = await steamApi.importLibrary(
+      collections.selectedId,
+      Number(steamMinPlaytime.value) || 0,
+      steamEnrich.value,
+    )
+    steamStatus.value = `Imported ${items.length} games from Steam.`
+  } catch (err) {
+    steamStatus.value = err.body?.detail || 'Failed to import from Steam.'
+  } finally {
+    steamBusy.value = false
+  }
+}
 
 const plexConnected = ref(false)
 const plexServerUrl = ref('')
@@ -94,6 +155,7 @@ async function importPlexSections() {
 onMounted(async () => {
   if (!collections.loaded) await collections.load()
   await loadPlexConnection()
+  await loadSteamConnection()
 })
 
 async function runConnector(name) {
@@ -229,6 +291,48 @@ async function addManually(event) {
       <p v-if="plexStatus" class="status">{{ plexStatus }}</p>
     </UiCard>
 
+    <UiCard title="Steam">
+      <form v-if="!steamConnected" class="steam-connect-form" @submit.prevent="connectSteam">
+        <input
+          v-model="steamForm.profile"
+          type="text"
+          placeholder="Profile name or URL (e.g. example_user)"
+          required
+        />
+        <input
+          v-model="steamForm.api_key"
+          type="text"
+          placeholder="Steam API key (optional — uses the server's if blank)"
+        />
+        <UiButton type="submit" variant="primary" :disabled="steamBusy">Connect</UiButton>
+      </form>
+
+      <div v-else class="steam-connected">
+        <p class="steam-profile">Connected to <code>{{ steamProfile }}</code></p>
+        <label class="steam-option">
+          Minimum playtime (minutes)
+          <input v-model="steamMinPlaytime" type="number" min="0" step="10" />
+        </label>
+        <label class="steam-option checkbox">
+          <input v-model="steamEnrich" type="checkbox" />
+          Also fetch summaries (slower — one lookup per game)
+        </label>
+        <div class="steam-actions">
+          <UiButton
+            variant="primary"
+            class="steam-import-button"
+            :disabled="steamBusy || !collections.selectedId"
+            @click="importSteamLibrary"
+          >
+            Import library
+          </UiButton>
+          <UiButton variant="ghost" :disabled="steamBusy" @click="disconnectSteam">Disconnect</UiButton>
+        </div>
+      </div>
+
+      <p v-if="steamStatus" class="status">{{ steamStatus }}</p>
+    </UiCard>
+
     <UiCard title="Connect a source">
       <div class="connectors">
         <div v-for="connector in CONNECTORS" :key="connector.name" class="connector-card">
@@ -263,6 +367,49 @@ async function addManually(event) {
 </template>
 
 <style scoped>
+.steam-connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.steam-connected {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.steam-profile {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.steam-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.steam-option input[type='number'] {
+  width: 90px;
+}
+
+.steam-option.checkbox {
+  gap: 6px;
+}
+
+.steam-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.steam-import-button {
+  flex: 1;
+}
+
 .import-view {
   padding: 24px;
   max-width: 720px;

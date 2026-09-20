@@ -33,6 +33,9 @@ function routeFetch(overrides = {}) {
     if (target.includes('/integrations/plex/connection')) {
       return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
     }
+    if (target.includes('/integrations/steam/connection')) {
+      return Promise.resolve(jsonResponse({ connected: false, steam_id: null, profile_input: null }))
+    }
     for (const [fragment, body] of Object.entries(overrides)) {
       if (target.includes(fragment)) return Promise.resolve(jsonResponse(body))
     }
@@ -155,5 +158,110 @@ describe('ImportView', () => {
     // Every ingest route requires a collection_id, so sending one without a
     // selection would just be a 422.
     expect(global.fetch.mock.calls.some(([url]) => String(url).includes('/ingest/file'))).toBe(false)
+  })
+})
+
+describe('ImportView — Steam', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    global.fetch = routeFetch()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function connectedFetch(overrides = {}) {
+    return vi.fn((url, options) => {
+      const target = String(url)
+      if (target.includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      if (target.includes('/integrations/plex/connection')) {
+        return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
+      }
+      if (target.includes('/integrations/steam/connection')) {
+        return Promise.resolve(
+          jsonResponse({ connected: true, steam_id: '765611981', profile_input: 'example_user' }),
+        )
+      }
+      for (const [fragment, body] of Object.entries(overrides)) {
+        if (target.includes(fragment)) return Promise.resolve(jsonResponse(body))
+      }
+      return Promise.resolve(jsonResponse({}))
+    })
+  }
+
+  it('asks for a profile when no Steam account is connected', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.steam-connect-form').exists()).toBe(true)
+    expect(wrapper.find('.steam-connected').exists()).toBe(false)
+  })
+
+  it('sends the profile and treats a blank key as a fallback to the server key', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = routeFetch({
+      '/integrations/steam/connection': { connected: true, steam_id: '765611981', profile_input: 'example_user' },
+    })
+    await wrapper.find('.steam-connect-form input[type="text"]').setValue('example_user')
+    await wrapper.find('.steam-connect-form').trigger('submit.prevent')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(
+      ([url, options]) => String(url).includes('/integrations/steam/connection') && options?.method === 'POST',
+    )
+    expect(JSON.parse(call[1].body)).toEqual({ profile: 'example_user', api_key: null })
+  })
+
+  it('shows the connected profile and an import control', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.steam-profile').text()).toContain('example_user')
+    expect(wrapper.find('.steam-import-button').exists()).toBe(true)
+  })
+
+  it('imports with the chosen minimum playtime', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.find('.steam-option input[type="number"]').setValue('30')
+    global.fetch = connectedFetch({ '/ingest/steam': [{ id: 1 }, { id: 2 }] })
+    await wrapper.find('.steam-import-button').trigger('click')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/ingest/steam'))
+    expect(JSON.parse(call[1].body)).toEqual({
+      collection_id: 1,
+      min_playtime_minutes: 30,
+      enrich_summaries: false,
+    })
+    expect(wrapper.text()).toContain('Imported 2 games from Steam.')
+  })
+
+  it('surfaces the private-profile message rather than reporting zero games', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/ingest/steam')) {
+        return Promise.resolve({
+          ok: false,
+          status: 400,
+          headers: new Map([['content-type', 'application/json']]),
+          json: async () => ({ detail: 'Set Game details to Public in Steam privacy settings' }),
+        })
+      }
+      return Promise.resolve(jsonResponse(collectionsList))
+    })
+    await wrapper.find('.steam-import-button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Set Game details to Public')
   })
 })
