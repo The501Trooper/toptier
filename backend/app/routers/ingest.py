@@ -4,12 +4,19 @@ from sqlmodel import Session
 from app.collection_items import get_or_create_collection_item
 from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
-from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
+from app.ingestion.connectors import (
+    PlexNotConnectedError,
+    SteamNotConnectedError,
+    run_plex_import,
+    run_steam_import,
+    run_trakt_import,
+)
+from app.ingestion.steam_client import SteamProfilePrivateError
 from app.ingestion.enrichment import enrich_missing_metadata_batch
 from app.ingestion.file_parser import parse_json_list, parse_txt_list, parse_yaml_list
 from app.ingestion.upsert import upsert_media_item
 from app.models import MediaSource, User
-from app.schemas import IngestRequest, MediaItemRead, PlexImportRequest
+from app.schemas import IngestRequest, MediaItemRead, PlexImportRequest, SteamImportRequest
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/ingest", tags=["ingest"])
@@ -29,9 +36,24 @@ def ingest_plex(
 
 
 @router.post("/steam", response_model=list[MediaItemRead])
-def ingest_steam(body: IngestRequest, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+def ingest_steam(
+    body: SteamImportRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
     get_owned_collection_or_404(session, user.id, body.collection_id)
-    return run_steam_import(session, body.collection_id)
+    try:
+        return run_steam_import(
+            session,
+            user,
+            body.collection_id,
+            min_playtime_minutes=body.min_playtime_minutes,
+            enrich_summaries=body.enrich_summaries,
+        )
+    except SteamNotConnectedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except SteamProfilePrivateError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/trakt", response_model=list[MediaItemRead])

@@ -46,6 +46,22 @@ def test_connectors_and_file_import_populate_catalog(auth_client, make_collectio
     assert plex_resp.status_code == 200
     assert len(plex_resp.json()) == 2
 
+    # Steam now reads a real library, so the account needs a connection and
+    # the API has to be mocked like every other outbound call in this test.
+    respx.get("https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/").mock(
+        return_value=Response(200, json={"response": {"steamid": "76561197960265729", "success": 1}})
+    )
+    respx.get("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/").mock(
+        return_value=Response(
+            200,
+            json={"response": {"game_count": 1, "games": [{"appid": 620, "name": "Portal 2", "playtime_forever": 5}]}},
+        )
+    )
+    connect = auth_client.post(
+        "/api/integrations/steam/connection", json={"profile": "example_user", "api_key": "key"}
+    )
+    assert connect.status_code == 200
+
     steam_resp = auth_client.post("/api/ingest/steam", json={"collection_id": games})
     assert steam_resp.status_code == 200
 
@@ -63,7 +79,9 @@ def test_connectors_and_file_import_populate_catalog(auth_client, make_collectio
 
     catalog = auth_client.get("/api/media").json()
     titles = {i["title"] for i in catalog}
-    assert {"Inception", "Breaking Bad", "Portal 2", "Cyberpunk 2077", "The Matrix", "The Wire", "Dune"} <= titles
+    # Cyberpunk 2077 came from the old Steam fixture; the connector now reads a
+    # real library, so the games present are whatever the mocked API returned.
+    assert {"Inception", "Breaking Bad", "Portal 2", "The Matrix", "The Wire", "Dune"} <= titles
 
 
 @respx.mock

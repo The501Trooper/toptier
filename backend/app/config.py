@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     tvdb_api_key: str | None = None
     rawg_api_key: str | None = None
     steamgriddb_api_key: str | None = None
+    steam_api_key: str | None = None
 
     class Config:
         env_file = ".env"

@@ -1,3 +1,6 @@
+from app.ingestion import steam_client
+
+
 def map_plex_item(raw: dict) -> dict:
     return {
         "title": raw["title"],
@@ -34,4 +37,24 @@ def map_trakt_item(raw: dict) -> dict:
         "tags": inner.get("genres", []),
         "source": "trakt",
         "external_ids": None,
+    }
+
+
+def map_steam_owned_game(raw: dict) -> dict:
+    """Map one entry of IPlayerService/GetOwnedGames.
+
+    This is a different shape from the storefront payload map_steam_item
+    handles: owned-games rows carry an appid, a name and playtime, but no
+    description, genres or artwork.
+    """
+    playtime = raw.get("playtime_forever") or 0
+    return {
+        "title": raw["name"],
+        "media_type": "game",
+        "summary": None,
+        "poster_url": steam_client.library_art_url(raw["appid"]),
+        "tags": ["played" if playtime > 0 else "unplayed"],
+        "source": "steam",
+        "external_ids": {"steam_appid": raw["appid"]},
+        "playtime_minutes": playtime,
     }

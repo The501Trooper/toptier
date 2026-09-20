@@ -67,6 +67,18 @@ class PlexConnection(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class SteamConnection(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    steam_id: str
+    # What the user originally typed, kept so the UI can show the name they
+    # recognise rather than a 17-digit number.
+    profile_input: Optional[str] = None
+    # Optional per-user override; falls back to the server's STEAM_API_KEY.
+    api_key: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class ActiveSession(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("user_id", "collection_id", name="uq_active_session_user_collection"),)
 

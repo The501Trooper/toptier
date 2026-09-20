@@ -3,8 +3,14 @@ import respx
 from httpx import Response
 
 from app.collections_service import create_collection
-from app.ingestion.connectors import PlexNotConnectedError, run_plex_import, run_steam_import, run_trakt_import
-from app.models import CollectionItem, MediaItem, MediaType, PlexConnection, User
+from app.ingestion.connectors import (
+    PlexNotConnectedError,
+    SteamNotConnectedError,
+    run_plex_import,
+    run_steam_import,
+    run_trakt_import,
+)
+from app.models import CollectionItem, MediaItem, MediaType, PlexConnection, SteamConnection, User
 from sqlmodel import select
 
 
@@ -111,12 +117,30 @@ def test_run_plex_import_filters_collection_membership_by_media_type(session):
     assert added_item.media_type == "movie"
 
 
+@respx.mock
 def test_run_steam_import_creates_game_items(session):
     user = _make_user(session)
     collection = _make_collection(session, user, MediaType.game)
-    items = run_steam_import(session, collection.id)
+    session.add(SteamConnection(user_id=user.id, steam_id="76561197960265729", api_key="key"))
+    session.commit()
+    respx.get("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/").mock(
+        return_value=Response(
+            200,
+            json={"response": {"game_count": 1, "games": [{"appid": 620, "name": "Portal 2", "playtime_forever": 10}]}},
+        )
+    )
+
+    items = run_steam_import(session, user, collection.id)
+
     assert all(i.media_type == "game" for i in items)
     assert any(i.external_ids and i.external_ids.get("steam_appid") == 620 for i in items)
+
+
+def test_run_steam_import_without_a_connection_is_an_error(session):
+    user = _make_user(session)
+    collection = _make_collection(session, user, MediaType.game)
+    with pytest.raises(SteamNotConnectedError):
+        run_steam_import(session, user, collection.id)
 
 
 def test_run_trakt_import_creates_movie_and_tv_items(session):

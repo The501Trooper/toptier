@@ -122,3 +122,20 @@ class LeaderboardEntry(BaseModel):
 class LeaderboardRead(BaseModel):
     ranked: list[LeaderboardEntry]
     not_experienced: list[LeaderboardEntry]
+
+
+class SteamConnectionCreate(BaseModel):
+    profile: str
+    api_key: str | None = None
+
+
+class SteamConnectionRead(BaseModel):
+    connected: bool
+    steam_id: str | None = None
+    profile_input: str | None = None
+
+
+class SteamImportRequest(BaseModel):
+    collection_id: int
+    min_playtime_minutes: int = 0
+    enrich_summaries: bool = False
