@@ -174,7 +174,22 @@ function handleKeydown(event) {
 
   .vs-divider {
     width: auto;
-    height: 40px;
+    height: 34px;
+  }
+
+  .vs-area {
+    padding: 16px;
+    gap: 4px;
+  }
+
+  /* No physical keyboard to hint at, and the room is better spent keeping
+     both candidates on screen. */
+  .keyboard-hint {
+    display: none;
+  }
+
+  .control-bar {
+    padding: 10px 16px;
   }
 }
 </style>

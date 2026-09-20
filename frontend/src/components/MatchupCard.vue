@@ -200,20 +200,43 @@ const { showPoster, markFailed } = usePosterFallback()
 }
 
 @media (max-width: 768px) {
-  /* Stacked cards are narrow enough for a full-width portrait poster to be a
-     sensible height, so go back to poster-on-top there. */
+  /* Both candidates have to be on screen at once — a comparison you have to
+     scroll between is not a comparison. The cards stack here, so the height
+     budget is roughly (viewport - filter bar - divider - control bar - tab
+     bar) / 2, about 310px per card on a short phone. Poster-on-top spent all
+     of that on the artwork alone, so the row layout stays and the poster
+     shrinks: 150px wide keeps a true 2:3 at 225px tall and leaves the card
+     shorter than the budget even with three lines of summary. */
   .matchup-card {
-    flex-direction: column;
     min-height: 0;
+    /* flex: 1 grows along the container's main axis. Desktop's row makes that
+       width, but the stacked column here makes it height, so each card
+       stretched to fill the page and the second one fell below the fold. */
+    flex: 0 0 auto;
+    align-self: stretch;
   }
 
   .poster,
   .poster-placeholder {
-    width: 100%;
-    max-width: 260px;
-    aspect-ratio: 2 / 3;
-    align-self: center;
-    margin-top: 16px;
+    width: clamp(104px, 34%, 150px);
+  }
+
+  .metadata {
+    padding: 14px;
+    gap: 9px;
+  }
+
+  .title-row h3 {
+    font-size: 17px;
+  }
+
+  /* Enough summary to judge by, without it setting the card's height. */
+  .summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }
 </style>
