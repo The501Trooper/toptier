@@ -10,6 +10,7 @@ import ImportView from '../src/views/ImportView.vue'
 // silently detach a field and no other test would notice.
 
 const collectionsList = [{ id: 1, name: 'Movies', media_type: 'movie', item_count: 3 }]
+const gamesList = [{ id: 1, name: 'Games', media_type: 'game', item_count: 3 }]
 
 function jsonResponse(body) {
   return {
@@ -59,7 +60,10 @@ describe('ImportView', () => {
 
     // If any of these stops being a native named control, manual-add or
     // file-upload breaks with no other failing test.
-    for (const name of ['file', 'default_media_type', 'title', 'media_type', 'tags', 'poster_url', 'summary']) {
+    // media_type and default_media_type are deliberately absent: both follow
+    // the target collection, since an item whose type differs from its
+    // collection is created but linked to nothing.
+    for (const name of ['file', 'title', 'tags', 'poster_url', 'summary']) {
       expect(wrapper.find(`[name="${name}"]`).exists(), `missing field: ${name}`).toBe(true)
     }
   })
@@ -162,9 +166,20 @@ describe('ImportView', () => {
 })
 
 describe('ImportView — Steam', () => {
+  // Steam is a games-only source, so these mount against a games library.
   beforeEach(() => {
     localStorage.clear()
-    global.fetch = routeFetch()
+    global.fetch = vi.fn((url) => {
+      const target = String(url)
+      if (target.includes('/integrations/plex/connection')) {
+        return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
+      }
+      if (target.includes('/integrations/steam/connection')) {
+        return Promise.resolve(jsonResponse({ connected: false, steam_id: null, profile_input: null }))
+      }
+      if (target.includes('/collections')) return Promise.resolve(jsonResponse(gamesList))
+      return Promise.resolve(jsonResponse({}))
+    })
   })
 
   afterEach(() => {
@@ -174,7 +189,7 @@ describe('ImportView — Steam', () => {
   function connectedFetch(overrides = {}) {
     return vi.fn((url, options) => {
       const target = String(url)
-      if (target.includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      if (target.includes('/collections')) return Promise.resolve(jsonResponse(gamesList))
       if (target.includes('/integrations/plex/connection')) {
         return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
       }
@@ -202,9 +217,7 @@ describe('ImportView — Steam', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    global.fetch = routeFetch({
-      '/integrations/steam/connection': { connected: true, steam_id: '765611981', profile_input: 'example_user' },
-    })
+    global.fetch = connectedFetch()
     await wrapper.find('.steam-connect-form input[type="text"]').setValue('example_user')
     await wrapper.find('.steam-connect-form').trigger('submit.prevent')
     await flushPromises()
@@ -263,5 +276,85 @@ describe('ImportView — Steam', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Set Game details to Public')
+  })
+})
+
+describe('ImportView — sources shown per library type', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function fetchForType(mediaType) {
+    const list = [{ id: 1, name: 'Target', media_type: mediaType, item_count: 0 }]
+    return vi.fn((url) => {
+      const target = String(url)
+      if (target.includes('/integrations/plex/connection')) {
+        return Promise.resolve(jsonResponse({ connected: false, server_url: null }))
+      }
+      if (target.includes('/integrations/steam/connection')) {
+        return Promise.resolve(jsonResponse({ connected: false, steam_id: null, profile_input: null }))
+      }
+      if (target.includes('/collections')) return Promise.resolve(jsonResponse(list))
+      return Promise.resolve(jsonResponse({}))
+    })
+  }
+
+  async function mountFor(mediaType) {
+    global.fetch = fetchForType(mediaType)
+    const wrapper = mountView()
+    await flushPromises()
+    return wrapper
+  }
+
+  function sources(wrapper) {
+    return {
+      plex: wrapper.text().includes('Plex'),
+      steam: wrapper.text().includes('Steam'),
+      trakt: wrapper.text().includes('Trakt'),
+      file: wrapper.find('[name="file"]').exists(),
+      manual: wrapper.find('[name="title"]').exists(),
+    }
+  }
+
+  it('offers Plex and Trakt but not Steam for a movie library', async () => {
+    const wrapper = await mountFor('movie')
+    expect(sources(wrapper)).toEqual({ plex: true, steam: false, trakt: true, file: true, manual: true })
+  })
+
+  it('offers Plex and Trakt for a tv library', async () => {
+    const wrapper = await mountFor('tv')
+    expect(sources(wrapper)).toMatchObject({ plex: true, trakt: true, steam: false })
+  })
+
+  it('offers only Steam for a game library', async () => {
+    // Plex serves movie and show sections only, so importing it into a games
+    // collection creates items that link to nothing.
+    const wrapper = await mountFor('game')
+    expect(sources(wrapper)).toEqual({ plex: false, steam: true, trakt: false, file: true, manual: true })
+  })
+
+  it('offers no connectors at all for a book library', async () => {
+    const wrapper = await mountFor('book')
+    expect(sources(wrapper)).toEqual({ plex: false, steam: false, trakt: false, file: true, manual: true })
+  })
+
+  it('adds manually with the library type rather than a free choice', async () => {
+    // The API rejects an item whose media_type differs from its collection, so
+    // a four-option dropdown could only ever produce a 400 for three of them.
+    const wrapper = await mountFor('game')
+    expect(wrapper.find('[name="media_type"]').exists()).toBe(false)
+
+    global.fetch = fetchForType('game')
+    await wrapper.find('[name="title"]').setValue('Hades')
+    const form = wrapper.find('[name="title"]').element.form
+    await wrapper.findAll('form').find((f) => f.element === form).trigger('submit.prevent')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/media'))
+    expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Hades', media_type: 'game', collection_id: 1 })
   })
 })

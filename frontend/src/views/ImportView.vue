@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
 import * as plexApi from '../api/plex'
@@ -10,6 +10,26 @@ import UiButton from '../ui/UiButton.vue'
 import UiCard from '../ui/UiCard.vue'
 
 const collections = useCollectionsStore()
+
+// Each connector only serves certain media types, and the API silently links
+// nothing when an item's type differs from its collection's. Showing a source
+// that cannot work here is how an import ends up reporting success while
+// adding nothing.
+const SOURCE_MEDIA_TYPES = {
+  plex: ['movie', 'tv'],
+  steam: ['game'],
+  trakt: ['movie', 'tv'],
+}
+
+const libraryType = computed(() => collections.selected?.media_type || null)
+
+function servesLibrary(source) {
+  return libraryType.value !== null && SOURCE_MEDIA_TYPES[source].includes(libraryType.value)
+}
+
+const showPlex = computed(() => servesLibrary('plex'))
+const showSteam = computed(() => servesLibrary('steam'))
+const availableConnectors = computed(() => CONNECTORS.filter((c) => servesLibrary(c.name)))
 
 const connectorStatus = ref('')
 const fileStatus = ref('')
@@ -184,9 +204,11 @@ async function uploadFile(event) {
   const body = new FormData()
   body.append('file', file)
   body.append('collection_id', collections.selectedId)
-  const defaultMediaType = field(form, 'default_media_type').value
-  if (defaultMediaType) {
-    body.append('default_media_type', defaultMediaType)
+  // TXT rows carry no type of their own, and an item whose type differs from
+  // its collection links to nothing, so the library's type is the only useful
+  // default there is.
+  if (libraryType.value) {
+    body.append('default_media_type', libraryType.value)
   }
   try {
     const result = await post('/ingest/file', body)
@@ -215,7 +237,9 @@ async function addManually(event) {
   try {
     await post('/media', {
       title,
-      media_type: field(form, 'media_type').value,
+      // Forced to the collection's type: the API rejects anything else, so
+      // offering a choice could only ever produce an error.
+      media_type: libraryType.value,
       collection_id: collections.selectedId,
       tags,
       poster_url: field(form, 'poster_url').value || null,
@@ -252,19 +276,15 @@ async function addManually(event) {
           </label>
         </p>
         <p class="accepted-types">.json · .yaml · .txt</p>
-        <select name="default_media_type">
-          <option value="">No default (TXT lines must include a type)</option>
-          <option value="movie">Movie</option>
-          <option value="tv">TV</option>
-          <option value="game">Game</option>
-          <option value="book">Book</option>
-        </select>
+        <p v-if="libraryType" class="accepted-types">
+          Rows without a type are treated as <strong>{{ libraryType }}</strong>
+        </p>
         <button type="submit" class="hidden-submit">Upload</button>
       </form>
       <p v-if="fileStatus" class="status">{{ fileStatus }}</p>
     </UiCard>
 
-    <UiCard title="Plex">
+    <UiCard v-if="showPlex" title="Plex">
       <form v-if="!plexConnected" class="plex-connect-form" @submit.prevent="connectPlex">
         <input v-model="plexForm.server_url" type="text" placeholder="Server URL (e.g. http://192.168.1.5:32400)" required />
         <input v-model="plexForm.token" type="text" placeholder="X-Plex-Token" required />
@@ -291,7 +311,7 @@ async function addManually(event) {
       <p v-if="plexStatus" class="status">{{ plexStatus }}</p>
     </UiCard>
 
-    <UiCard title="Steam">
+    <UiCard v-if="showSteam" title="Steam">
       <form v-if="!steamConnected" class="steam-connect-form" @submit.prevent="connectSteam">
         <input
           v-model="steamForm.profile"
@@ -333,9 +353,9 @@ async function addManually(event) {
       <p v-if="steamStatus" class="status">{{ steamStatus }}</p>
     </UiCard>
 
-    <UiCard title="Connect a source">
+    <UiCard v-if="availableConnectors.length" title="Connect a source">
       <div class="connectors">
-        <div v-for="connector in CONNECTORS" :key="connector.name" class="connector-card">
+        <div v-for="connector in availableConnectors" :key="connector.name" class="connector-card">
           <span class="connector-logo" />
           <span class="connector-name">{{ connector.label }}</span>
           <span v-if="connector.soon" class="soon-badge">soon</span>
@@ -350,12 +370,6 @@ async function addManually(event) {
     <UiCard title="Add manually">
       <form @submit.prevent="addManually">
         <input name="title" type="text" placeholder="Title" required />
-        <select name="media_type" required>
-          <option value="movie">Movie</option>
-          <option value="tv">TV</option>
-          <option value="game">Game</option>
-          <option value="book">Book</option>
-        </select>
         <input name="tags" type="text" placeholder="Tags (comma-separated)" />
         <input name="poster_url" type="text" placeholder="Poster URL (optional)" />
         <input name="summary" type="text" placeholder="Summary (optional)" />
