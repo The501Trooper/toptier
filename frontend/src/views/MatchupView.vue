@@ -106,7 +106,11 @@ function handleKeydown(event) {
 .vs-area {
   flex: 1;
   display: flex;
-  align-items: stretch;
+  /* Cards take their height from the poster, not from the window — stretching
+     them to fill a tall viewport is what left the dead space under the text —
+     and the row centres so the leftover height sits evenly above and below
+     rather than all in one slab underneath. */
+  align-items: center;
   gap: 0;
   padding: 28px;
 }

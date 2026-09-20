@@ -24,14 +24,16 @@ const { showPoster, markFailed } = usePosterFallback()
     <div v-else class="poster-placeholder">{{ item.media_type }}</div>
 
     <div class="metadata">
-      <div class="title-row">
-        <h3>{{ item.title }}</h3>
-        <span class="type-chip">{{ item.media_type }}</span>
+      <div class="text-block">
+        <div class="title-row">
+          <h3>{{ item.title }}</h3>
+          <span class="type-chip">{{ item.media_type }}</span>
+        </div>
+        <div v-if="item.tags?.length" class="tags">
+          <span v-for="tag in item.tags" :key="tag" class="tag">{{ tag }}</span>
+        </div>
+        <p v-if="item.summary" class="summary">{{ item.summary }}</p>
       </div>
-      <div v-if="item.tags?.length" class="tags">
-        <span v-for="tag in item.tags" :key="tag" class="tag">{{ tag }}</span>
-      </div>
-      <p v-if="item.summary" class="summary">{{ item.summary }}</p>
 
       <div class="action-row">
         <UiButton
@@ -63,7 +65,8 @@ const { showPoster, markFailed } = usePosterFallback()
 <style scoped>
 .matchup-card {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  min-height: 320px;
   background: var(--bg-panel);
   border: 1px solid var(--border-button);
   border-radius: var(--radius-card-lg);
@@ -77,14 +80,27 @@ const { showPoster, markFailed } = usePosterFallback()
   background: var(--bg-card-hover);
 }
 
+/* Desktop lays the card out horizontally: a portrait poster beside the text.
+   A full-width poster cannot show cover art honestly here — at ~640px per
+   card, any sensible portrait ratio is over 900px tall and pushes Choose off
+   the screen, while a short fixed height crops the artwork to a strip. Giving
+   the poster its own column solves both, and fills the space that a short
+   summary used to leave empty. */
 .poster,
 .poster-placeholder {
-  width: 100%;
-  height: 300px;
+  flex: 0 0 auto;
+  width: clamp(150px, 32%, 230px);
+  /* A real poster ratio, pinned to the top rather than stretched: letting the
+     poster fill the card's height would crop the sides right back off again
+     whenever the card is taller than the artwork. */
+  aspect-ratio: 2 / 3;
+  align-self: flex-start;
   object-fit: cover;
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  padding: 0 8px;
   background: var(--bg-raised);
   color: var(--text-faint);
   font-family: var(--font-mono);
@@ -93,10 +109,23 @@ const { showPoster, markFailed } = usePosterFallback()
 }
 
 .metadata {
+  flex: 1;
+  min-width: 0;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 11px;
+}
+
+/* The poster sets the card's height, so a title with no summary would leave a
+   slab of nothing above the button. Centring the text in whatever room is left
+   absorbs that, while the button stays pinned so both cards' Choose line up
+   however much each has to say. */
+.text-block {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-block: auto;
 }
 
 .title-row {
@@ -168,5 +197,23 @@ const { showPoster, markFailed } = usePosterFallback()
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+@media (max-width: 768px) {
+  /* Stacked cards are narrow enough for a full-width portrait poster to be a
+     sensible height, so go back to poster-on-top there. */
+  .matchup-card {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .poster,
+  .poster-placeholder {
+    width: 100%;
+    max-width: 260px;
+    aspect-ratio: 2 / 3;
+    align-self: center;
+    margin-top: 16px;
+  }
 }
 </style>
