@@ -139,3 +139,13 @@ class SteamImportRequest(BaseModel):
     collection_id: int
     min_playtime_minutes: int = 0
     enrich_summaries: bool = False
+
+
+class SearchResultRead(BaseModel):
+    title: str
+    year: int | None = None
+    summary: str | None = None
+    poster_url: str | None = None
+    tags: list[str] = []
+    media_type: MediaType
+    already_in_collection: bool = False

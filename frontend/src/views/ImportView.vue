@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 
 import { post } from '../api/client'
 import * as plexApi from '../api/plex'
+import * as searchApi from '../api/search'
 import * as steamApi from '../api/steam'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import { useCollectionsStore } from '../stores/collections'
 import UiButton from '../ui/UiButton.vue'
 import UiCard from '../ui/UiCard.vue'
+import UiInput from '../ui/UiInput.vue'
 
 const collections = useCollectionsStore()
 
@@ -27,9 +29,62 @@ function servesLibrary(source) {
   return libraryType.value !== null && SOURCE_MEDIA_TYPES[source].includes(libraryType.value)
 }
 
+const CATALOGUE_NAMES = { movie: 'TMDB', tv: 'TMDB', game: 'RAWG', book: 'Open Library' }
+
+const searchPlaceholder = computed(() =>
+  libraryType.value
+    ? `Search ${CATALOGUE_NAMES[libraryType.value] || 'the catalogue'} for a title to add`
+    : 'Select a collection first',
+)
+
 const showPlex = computed(() => servesLibrary('plex'))
 const showSteam = computed(() => servesLibrary('steam'))
 const availableConnectors = computed(() => CONNECTORS.filter((c) => servesLibrary(c.name)))
+
+const searchQuery = ref('')
+const searchResults = ref([])
+const searchStatus = ref('')
+const searchBusy = ref(false)
+const searched = ref(false)
+const addedTitles = ref(new Set())
+
+async function runSearch() {
+  if (!collections.selectedId || !searchQuery.value.trim()) return
+  searchBusy.value = true
+  searchStatus.value = ''
+  try {
+    searchResults.value = await searchApi.searchTitles(collections.selectedId, searchQuery.value.trim())
+    searched.value = true
+  } catch (err) {
+    searchResults.value = []
+    searched.value = false
+    // A missing provider key reads as "no such film" unless we say otherwise.
+    searchStatus.value = err.body?.detail || 'Could not search right now.'
+  } finally {
+    searchBusy.value = false
+  }
+}
+
+function isAdded(result) {
+  return result.already_in_collection || addedTitles.value.has(result.title)
+}
+
+async function addResult(result) {
+  if (isAdded(result)) return
+  try {
+    await post('/media', {
+      title: result.title,
+      media_type: result.media_type,
+      collection_id: collections.selectedId,
+      tags: result.tags || [],
+      poster_url: result.poster_url || null,
+      summary: result.summary || null,
+    })
+    addedTitles.value = new Set([...addedTitles.value, result.title])
+  } catch (err) {
+    searchStatus.value = err.body?.detail || `Could not add "${result.title}".`
+  }
+}
 
 const connectorStatus = ref('')
 const fileStatus = ref('')
@@ -265,6 +320,30 @@ async function addManually(event) {
       <p class="subcopy">All imports below add items to this collection. Create more in <router-link :to="{ name: 'collections' }">Collections</router-link>.</p>
     </UiCard>
 
+    <UiCard title="Search and add">
+      <form class="search-form" @submit.prevent="runSearch">
+        <UiInput v-model="searchQuery" class="search-input" type="text" :placeholder="searchPlaceholder" />
+        <UiButton type="submit" variant="primary" :disabled="searchBusy || !searchQuery.trim()">Search</UiButton>
+      </form>
+
+      <ul v-if="searchResults.length" class="search-results">
+        <li v-for="result in searchResults" :key="`${result.title}-${result.year}`" class="search-result">
+          <img v-if="result.poster_url" :src="result.poster_url" :alt="result.title" class="search-poster" />
+          <div v-else class="search-poster search-poster-placeholder">{{ result.media_type }}</div>
+          <div class="search-info">
+            <span class="search-title">{{ result.title }}</span>
+            <span v-if="result.year" class="search-year">{{ result.year }}</span>
+            <p v-if="result.summary" class="search-summary">{{ result.summary }}</p>
+          </div>
+          <span v-if="isAdded(result)" class="search-added">Added</span>
+          <UiButton v-else size="sm" variant="primary" @click="addResult(result)">Add</UiButton>
+        </li>
+      </ul>
+
+      <p v-else-if="searched && !searchBusy" class="status">No matches for that title.</p>
+      <p v-if="searchStatus" class="status">{{ searchStatus }}</p>
+    </UiCard>
+
     <UiCard>
       <form class="dropzone" @submit.prevent="uploadFile" @dragover.prevent @drop.prevent="onDrop">
         <span class="upload-icon">↑</span>
@@ -381,6 +460,90 @@ async function addManually(event) {
 </template>
 
 <style scoped>
+.search-form {
+  display: flex;
+  /* The view's generic `form` rule stacks fields, which is right for the
+     manual-add form and wrong for a search box and its button. */
+  flex-direction: row;
+  gap: 10px;
+}
+
+.search-input {
+  flex: 1;
+}
+
+.search-results {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search-poster {
+  flex: 0 0 auto;
+  width: 40px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.search-poster-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.search-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.search-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.search-year {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+.search-summary {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.search-added {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
 .steam-connect-form {
   display: flex;
   flex-direction: column;
