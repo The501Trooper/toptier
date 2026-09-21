@@ -9,10 +9,9 @@ the missing `collection_id` on nav-rail exports, and swallowed rename/delete
 errors (commit `e083f6c`); the whole UI consistency effort (see
 `docs/superpowers/specs/2026-09-18-ui-consistency-design.md`).
 
-**Everything below is fixed except one item.** Entries are kept, marked
-DONE, because the reasoning is worth having when the same class of bug
-recurs. The one open item is visual-regression coverage, which needs a new
-dependency and a judgement call about CI — see its entry.
+**Everything previously listed is now fixed.** Entries are kept, marked DONE,
+because the reasoning is worth having when the same class of bug recurs. Open
+work is the two book integrations at the end.
 
 Priority is about user impact, not effort:
 **P1** data loss or a dead end · **P2** visible breakage · **P3** polish.
@@ -161,7 +160,7 @@ all views refactored onto them, `frontend/UI_CONVENTIONS.md`, and a CI guardrail
 
 ---
 
-## P3 — No visual-regression coverage
+## DONE — P3 — No layout-regression coverage
 
 **Symptom.** Nothing tests how the UI *looks*. During the consistency refactor a
 button lost `align-self: flex-start` and stretched to full width; 61 passing
@@ -170,9 +169,12 @@ only by comparing screenshots by eye.
 
 **Root cause.** The suite asserts behavior and structure, never rendered layout.
 
-**Suggested fix.** Now worth doing, which it was not before: the primitive layer
-gives a small, stable set of components to snapshot. Consider Playwright
-screenshot assertions on the five views plus the `ui/` primitives at two widths.
+**Fixed** in `frontend/e2e/`, run by the `e2e` CI job. Deliberately geometry
+assertions rather than the screenshot baselines suggested here: every layout
+bug this project shipped was a geometry bug, and geometry states the intent
+("the poster is 2:3", "both candidates fit above the fold") without
+per-platform image baselines that need re-approving on every deliberate
+change. Each assertion was checked by reintroducing the regression it covers.
 
 **Note.** The guardrail added in the consistency work catches *drift* (raw
 colors, bare controls, unused primitives) but by design says nothing about
@@ -206,3 +208,70 @@ only resolves because a named control shadows `HTMLFormElement`'s own
 properties. A field named `action`, `submit` or `title` collides with a real
 form member, and the behaviour does not exist outside a browser at all — so
 those handlers were untestable. They now use `form.elements.namedItem()`.
+
+---
+
+## P2 — Hardcover integration (books)
+
+**Why.** `book` is a supported media type with Open Library enrichment, but
+there is no connector — a books library offers only file import and manual
+add. Hardcover is the actively-maintained Goodreads alternative and has a
+free GraphQL API: <https://docs.hardcover.app/api/getting-started/>. A token
+is generated from the account settings page, and the API is the same one
+their own web and mobile apps use.
+
+**Shape.** This is the Steam integration again, so follow it closely:
+
+- `HardcoverConnection` model mirroring `SteamConnection` — per-user token,
+  falling back to a `HARDCOVER_API_KEY` server setting so a single-user
+  deployment need not paste one into the UI.
+- `app/ingestion/hardcover_client.py` alongside `steam_client.py`: one
+  GraphQL query for the authenticated user's books, with a distinct error for
+  a rejected token.
+- A mapper to `MediaItem`: title, author into tags, cover image into
+  `poster_url`, description into `summary`.
+- `POST/GET/DELETE /api/integrations/hardcover/connection` plus
+  `POST /api/ingest/hardcover`.
+- A Hardcover card in `ImportView`, gated to `book` libraries by the existing
+  `SOURCE_MEDIA_TYPES` map.
+
+**Worth deciding first.** Hardcover tracks reading status (read / currently
+reading / want to read). That maps onto the played/unplayed tagging the Steam
+import uses, and is what makes the tag filter useful on a books collection —
+titles you have not read cannot be meaningfully ranked against each other.
+
+**Verify.** Tests mock the GraphQL endpoint with `respx`, as the Steam tests
+do; then one real import.
+
+---
+
+## P2 — Goodreads CSV import (books)
+
+**Why.** Goodreads is the obvious second source, but **its API is gone** —
+new developer keys stopped being issued on 8 December 2020 and the public
+API was retired, so there is nothing to integrate against. Confirmed at
+<https://www.goodreads.com/topic/show/21788520-api-deprecation>. Do not spend
+time looking for a key.
+
+**What still works.** Goodreads exports the full library as CSV from *My
+Books → Import/Export → Export Library*. The app already has a file-import
+path; it just does not parse CSV.
+
+**Shape.**
+
+- `parse_csv_list` in `app/ingestion/file_parser.py`, beside the existing
+  JSON/YAML/TXT parsers, plus `.csv` in the `ingest_file` route's dispatch
+  and in the dropzone's accepted types.
+- Map the Goodreads columns: `Title` → title, `Author` → a tag, `Bookshelves`
+  → tags, `Exclusive Shelf` (read / currently-reading / to-read) → the same
+  read/unread tagging as above.
+- Fall back to generic `title,media_type,tags` columns so the parser is not
+  Goodreads-only.
+
+**Worth considering.** The export carries `My Rating` (1-5). Seeding Elo from
+it — rather than starting every book at 1500 — would make a large import
+immediately useful instead of requiring hundreds of matchups first. That is a
+change to rating semantics, so decide it deliberately rather than in passing.
+
+**Verify.** A parser test against a real Goodreads export header row,
+including the quoted-comma case that trips naive CSV splitting.
