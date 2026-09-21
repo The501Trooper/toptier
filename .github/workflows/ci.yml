@@ -31,3 +31,46 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test
+
+  e2e:
+    # Layout regressions need a real layout engine: jsdom reports every box as
+    # 0x0, which is how a cropped poster and a card that filled the viewport
+    # both got past the unit suite.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Start the stack
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+          docker compose up -d --build
+
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "stack did not become healthy"
+          docker compose logs
+          exit 1
+
+      - name: Install Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run layout tests
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failures
+          path: frontend/test-results/
+          retention-days: 7

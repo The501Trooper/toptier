@@ -52,6 +52,28 @@ cd frontend
 npm run test
 ```
 
+### Layout tests
+
+The unit suite runs in jsdom, which has no layout engine and reports every
+element as 0x0 — so it cannot see a poster cropped to the wrong shape or a
+card that grew to fill the viewport. Those run in a real browser against the
+running stack:
+
+```bash
+docker-compose up -d            # the tests need the app running
+cd frontend
+npx playwright install chromium # first time only
+npm run test:e2e
+```
+
+They assert geometry rather than comparing screenshots: the invariants are
+things like "the poster is 2:3" and "both candidates fit above the fold",
+which state the intent and avoid per-platform image baselines. Set
+`E2E_BASE_URL` to point them somewhere other than `http://localhost:8080`.
+
+Seeding creates a fixed `e2e-fixture` account with its own collection, so the
+tests never depend on — or disturb — your own libraries.
+
 ## Project layout
 
 ```

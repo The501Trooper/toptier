@@ -21,5 +21,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup.js'],
+    // Scoped so Vitest's default glob does not try to run the Playwright
+    // specs in e2e/, which use a different runner and would fail to parse.
+    include: ['tests/**/*.spec.js'],
   },
 })

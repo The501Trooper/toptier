@@ -1,0 +1,135 @@
+import { expect, test } from '@playwright/test'
+
+/**
+ * Layout regression coverage.
+ *
+ * These assert geometry, not pixels. Every layout bug this project has shipped
+ * was a geometry bug — a poster cropped to the wrong aspect, a card growing to
+ * fill the viewport, a control losing its alignment and going full width — and
+ * geometry states the intent ("both candidates fit on screen") rather than
+ * "these pixels changed". It also avoids per-platform screenshot baselines,
+ * which differ between a Windows dev machine and Linux CI and would need
+ * re-approving on every deliberate change.
+ *
+ * jsdom cannot do this: it has no layout engine and reports every box as 0x0.
+ * That is precisely why these bugs got past the unit suite.
+ */
+
+const BOTTOM_NAV_MOBILE = 58
+
+async function gotoMatchup(page) {
+  await page.goto('/')
+  await expect(page.locator('.matchup-card').first()).toBeVisible()
+}
+
+test.describe('matchup layout', () => {
+  test('poster keeps a portrait aspect instead of being cropped to a strip', async ({ page }) => {
+    await gotoMatchup(page)
+
+    const poster = page.locator('.matchup-card').first().locator('.poster, .poster-placeholder')
+    const box = await poster.boundingBox()
+
+    // 2:3 portrait. This was width:100% with a fixed 300px height, which at
+    // desktop card widths rendered a ~2.3:1 landscape slice of the artwork.
+    expect(box.height / box.width).toBeCloseTo(1.5, 1)
+  })
+
+  test('every poster on screen keeps that aspect, not just the first', async ({ page }) => {
+    await gotoMatchup(page)
+
+    const posters = page.locator('.matchup-card .poster, .matchup-card .poster-placeholder')
+    const count = await posters.count()
+    expect(count).toBeGreaterThan(1)
+
+    for (let i = 0; i < count; i += 1) {
+      const box = await posters.nth(i).boundingBox()
+      expect(box.height / box.width, `poster ${i} aspect`).toBeCloseTo(1.5, 1)
+    }
+  })
+
+  test('desktop places the poster beside the text, not above it', async ({ page }) => {
+    test.skip(test.info().project.name !== 'desktop', 'desktop layout only')
+    await gotoMatchup(page)
+
+    const card = page.locator('.matchup-card').first()
+    const poster = await card.locator('.poster, .poster-placeholder').boundingBox()
+    const metadata = await card.locator('.metadata').boundingBox()
+
+    // Stacked, a correctly-proportioned poster is taller than the window.
+    expect(poster.x + poster.width).toBeLessThanOrEqual(metadata.x + 1)
+  })
+
+  test('mobile keeps both candidates and both Choose buttons on screen', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'mobile layout only')
+    await gotoMatchup(page)
+
+    const viewport = page.viewportSize()
+    const usableBottom = viewport.height - BOTTOM_NAV_MOBILE
+
+    const chooseButtons = page.locator('.choose-button')
+    await expect(chooseButtons).toHaveCount(2)
+
+    for (let i = 0; i < 2; i += 1) {
+      const box = await chooseButtons.nth(i).boundingBox()
+      // A comparison you have to scroll between is not a comparison.
+      expect(box.y + box.height, `Choose button ${i} within the fold`).toBeLessThanOrEqual(usableBottom)
+    }
+  })
+
+  test('mobile cards are sized by their content, not stretched to fill the column', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'mobile layout only')
+    await gotoMatchup(page)
+
+    // The fold check above is the symptom; this is the cause. `flex: 1` is
+    // correct on desktop, where the row makes it mean width, and wrong here,
+    // where the column makes it mean height — the cards then grow to fill the
+    // page and push the second candidate down. With only two short cards on a
+    // tall phone that growth can still fit above the fold, so asserting the
+    // rule catches it where asserting the symptom alone does not.
+    const grow = await page
+      .locator('.matchup-card')
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).flexGrow))
+
+    expect(grow.length).toBe(2)
+    expect(grow, 'cards must not flex-grow inside the stacked column').toEqual(['0', '0'])
+  })
+
+  test('mobile does not scroll sideways', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'mobile layout only')
+    await gotoMatchup(page)
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+})
+
+test.describe('leaderboard layout', () => {
+  test('the not-interacted-with toggle hugs the left rather than filling the row', async ({ page }) => {
+    await page.goto('/leaderboard')
+    const toggle = page.locator('.not-experienced-toggle')
+    await expect(toggle).toBeVisible()
+
+    const box = await toggle.boundingBox()
+    const container = await page.locator('.tier-rows').boundingBox()
+
+    // The invariant is that the control is sized by its content rather than
+    // stretched across the row — not that it is any particular width. On a
+    // narrow phone this label is legitimately over half the row, so comparing
+    // against half the container asserted the wrong thing. When the rule
+    // carrying align-self: flex-start was deleted, the button matched the
+    // container exactly; the slack below is what distinguishes the two.
+    expect(box.width).toBeLessThanOrEqual(container.width - 24)
+  })
+
+  test('tier rows do not scroll the page sideways', async ({ page }) => {
+    await page.goto('/leaderboard')
+    await expect(page.locator('.tier-row').first()).toBeVisible()
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+})
