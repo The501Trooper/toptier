@@ -106,21 +106,28 @@ test.describe('matchup layout', () => {
 })
 
 test.describe('leaderboard layout', () => {
-  test('the not-interacted-with toggle hugs the left rather than filling the row', async ({ page }) => {
+  test('the reset control is sized by its content rather than filling the row', async ({ page }) => {
     await page.goto('/leaderboard')
-    const toggle = page.locator('.not-experienced-toggle')
-    await expect(toggle).toBeVisible()
+    const reset = page.locator('.reset-not-experienced')
+    await expect(reset).toBeVisible()
 
-    const box = await toggle.boundingBox()
-    const container = await page.locator('.tier-rows').boundingBox()
+    const box = await reset.boundingBox()
+    const header = await page.locator('.skipped-header').boundingBox()
 
-    // The invariant is that the control is sized by its content rather than
-    // stretched across the row — not that it is any particular width. On a
-    // narrow phone this label is legitimately over half the row, so comparing
-    // against half the container asserted the wrong thing. When the rule
-    // carrying align-self: flex-start was deleted, the button matched the
-    // container exactly; the slack below is what distinguishes the two.
-    expect(box.width).toBeLessThanOrEqual(container.width - 24)
+    // The invariant is that the control is sized by its content, not stretched
+    // across the row — when a rule carrying align-self: flex-start was once
+    // deleted along with the button chrome beside it, the control silently
+    // matched its container exactly. The slack below is what tells them apart.
+    expect(box.width).toBeLessThanOrEqual(header.width - 24)
+  })
+
+  test('the skipped tier is visible without expanding anything', async ({ page }) => {
+    await page.goto('/leaderboard')
+
+    // It used to hide behind a collapsed toggle, which made a growing pile of
+    // skipped titles easy to forget entirely.
+    await expect(page.locator('.skipped-section')).toBeVisible()
+    await expect(page.locator('.tier-row.danger')).toBeVisible()
   })
 
   test('tier rows do not scroll the page sideways', async ({ page }) => {

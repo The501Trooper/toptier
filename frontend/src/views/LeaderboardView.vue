@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { get, patch } from '../api/client'
+import * as collectionsApi from '../api/collections'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
 import NoCollectionsNotice from '../components/NoCollectionsNotice.vue'
@@ -18,7 +19,30 @@ const ranked = ref([])
 const notExperienced = ref([])
 const tag = ref(null)
 const view = ref('tiers')
-const notExperiencedExpanded = ref(false)
+const resetting = ref(false)
+
+// "Not interacted with" is jargon; say what the collection actually holds.
+const SKIPPED_LABELS = {
+  movie: 'Not watched',
+  tv: 'Not watched',
+  game: 'Not played',
+  book: 'Not read',
+}
+
+const skippedLabel = computed(
+  () => SKIPPED_LABELS[collections.selected?.media_type] || 'Not experienced',
+)
+
+async function resetNotExperienced() {
+  if (!collections.selectedId) return
+  resetting.value = true
+  try {
+    await collectionsApi.resetNotExperienced(collections.selectedId)
+    await load()
+  } finally {
+    resetting.value = false
+  }
+}
 
 const VIEW_OPTIONS = [
   { value: 'tiers', label: 'Tiers' },
@@ -87,28 +111,31 @@ onMounted(async () => {
         :entries="group.entries"
       />
 
-      <UiButton
-        v-if="notExperienced.length > 0 && !notExperiencedExpanded"
-        variant="ghost"
-        class="not-experienced-toggle"
-        @click="notExperiencedExpanded = true"
-      >
-        Show {{ notExperienced.length }} not interacted with ▾
-      </UiButton>
+      <div v-if="notExperienced.length > 0" class="skipped-section">
+        <div class="skipped-header">
+          <span class="skipped-count">{{ notExperienced.length }} skipped</span>
+          <UiButton
+            variant="ghost"
+            size="sm"
+            class="reset-not-experienced"
+            :disabled="resetting"
+            @click="resetNotExperienced"
+          >
+            Put them all back
+          </UiButton>
+        </div>
 
-      <LeaderboardTierRow
-        v-if="notExperienced.length > 0 && notExperiencedExpanded"
-        label="Not interacted with"
-        :entries="notExperienced"
-        danger
-      />
+        <LeaderboardTierRow :label="skippedLabel" :entries="notExperienced" danger />
 
-      <ul v-if="notExperienced.length > 0 && notExperiencedExpanded" class="not-experienced-actions">
-        <li v-for="entry in notExperienced" :key="entry.id">
-          {{ entry.title }}
-          <UiButton variant="ghost" size="sm" @click="markExperienced(entry.id)">Mark as experienced</UiButton>
-        </li>
-      </ul>
+        <ul class="not-experienced-actions">
+          <li v-for="entry in notExperienced" :key="entry.id" class="skipped-row">
+            <span class="skipped-title">{{ entry.title }}</span>
+            <UiButton variant="ghost" size="sm" @click="markExperienced(entry.id)">
+              Put back
+            </UiButton>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <div v-else class="list-rows">
@@ -159,11 +186,45 @@ onMounted(async () => {
   align-self: flex-start;
 }
 
+.skipped-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skipped-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skipped-count {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-right: auto;
+}
+
+.skipped-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.skipped-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .not-experienced-actions {
   list-style: none;
   padding: 0;
   margin: 0;
   color: var(--text-muted);
   font-size: 12.5px;
+  /* A long backlog would otherwise run to hundreds of rows and bury the
+     tiers above it. */
+  max-height: 260px;
+  overflow-y: auto;
 }
 </style>

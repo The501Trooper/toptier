@@ -37,6 +37,7 @@ function mountWithPinia() {
 
 describe('LeaderboardView', () => {
   beforeEach(() => {
+    localStorage.clear()
     global.fetch = vi.fn((url) => {
       if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
       return Promise.resolve(jsonResponse(board))
@@ -47,31 +48,25 @@ describe('LeaderboardView', () => {
     vi.restoreAllMocks()
   })
 
-  it('defaults to tier-row view with the not-interacted-with row collapsed', async () => {
+  it('defaults to tier-row view, with a tier for the skipped items', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()
     expect(wrapper.findComponent({ name: 'LeaderboardTierRow' }).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'LeaderboardListRow' }).exists()).toBe(false)
-    expect(wrapper.findAllComponents({ name: 'LeaderboardTierRow' })).toHaveLength(2)
+    // Two Elo tiers plus the skipped tier, which no longer hides behind a
+    // toggle — a forgotten pile of skipped titles is the thing the reset
+    // button exists to undo.
+    expect(wrapper.findAllComponents({ name: 'LeaderboardTierRow' })).toHaveLength(3)
   })
 
-  it('expands the not-interacted-with row on toggle click, in tier view only', async () => {
+  it('switches to list view and renders LeaderboardListRow instead, with no skipped tier', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()
-    await wrapper.find('.not-experienced-toggle').trigger('click')
-    const rows = wrapper.findAllComponents({ name: 'LeaderboardTierRow' })
-    expect(rows).toHaveLength(3)
-    expect(rows[2].props('danger')).toBe(true)
-  })
-
-  it('switches to list view and renders LeaderboardListRow instead, with no not-interacted-with row', async () => {
-    const wrapper = mountWithPinia()
-    await flushPromises()
-    await wrapper.find('.not-experienced-toggle').trigger('click')
     await wrapper.find('.view-toggle button[value="list"]').trigger('click')
     expect(wrapper.findComponent({ name: 'LeaderboardTierRow' }).exists()).toBe(false)
     expect(wrapper.findAllComponents({ name: 'LeaderboardListRow' })).toHaveLength(2)
-    expect(wrapper.find('.not-experienced-toggle').exists()).toBe(false)
+    // Skipped items have no rank, so they stay out of a rank-ordered list.
+    expect(wrapper.find('.reset-not-experienced').exists()).toBe(false)
   })
 
   it('fetches the leaderboard scoped to the selected collection_id', async () => {
@@ -105,5 +100,57 @@ describe('LeaderboardView', () => {
     // A brand-new account has no collections; the old code returned early and
     // rendered nothing at all, leaving the user with no way forward.
     expect(wrapper.findComponent({ name: 'NoCollectionsNotice' }).exists()).toBe(true)
+  })
+
+  it('shows the skipped items as their own tier without needing to be expanded', async () => {
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    // These used to hide behind a collapsed toggle, so a pile of skipped
+    // titles was easy to forget about entirely.
+    const rows = wrapper.findAllComponents({ name: 'LeaderboardTierRow' })
+    const skipped = rows.find((r) => r.props('danger'))
+    expect(skipped).toBeTruthy()
+    expect(skipped.props('entries')).toHaveLength(1)
+  })
+
+  it('names the tier for the kind of media the collection holds', async () => {
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    // "Not interacted with" reads as jargon; a movie library should say so.
+    const skipped = wrapper
+      .findAllComponents({ name: 'LeaderboardTierRow' })
+      .find((r) => r.props('danger'))
+    expect(skipped.props('label')).toBe('Not watched')
+  })
+
+  it('puts every skipped item back with one reset', async () => {
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse({ reset: 1 }))
+    })
+    await wrapper.find('.reset-not-experienced').trigger('click')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) =>
+      String(url).includes('/not-experienced/reset'),
+    )
+    expect(call).toBeTruthy()
+    expect(call[1].method).toBe('POST')
+  })
+
+  it('offers no reset when nothing has been skipped', async () => {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse({ ranked: board.ranked, not_experienced: [] }))
+    })
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    expect(wrapper.find('.reset-not-experienced').exists()).toBe(false)
   })
 })

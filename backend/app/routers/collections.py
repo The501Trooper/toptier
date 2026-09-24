@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.collections_service import (
     create_collection,
@@ -10,7 +10,7 @@ from app.collections_service import (
     rename_collection,
 )
 from app.db import get_session
-from app.models import Collection, User
+from app.models import Collection, CollectionItem, User
 from app.schemas import CollectionCreate, CollectionRead, CollectionUpdate
 from app.security import get_current_user
 
@@ -73,3 +73,28 @@ def list_tags(
 ):
     get_owned_collection_or_404(session, user.id, collection_id)
     return list_collection_tags(session, collection_id)
+
+
+@router.post("/{collection_id}/not-experienced/reset")
+def reset_not_experienced(
+    collection_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Put every skipped item back into the rotation.
+
+    Tastes change and backlogs get watched, so the skipped pile needs a way
+    back rather than being a one-way exit from the rankings.
+    """
+    get_owned_collection_or_404(session, user.id, collection_id)
+    rows = session.exec(
+        select(CollectionItem).where(
+            CollectionItem.collection_id == collection_id,
+            CollectionItem.not_experienced == True,  # noqa: E712
+        )
+    ).all()
+    for row in rows:
+        row.not_experienced = False
+        session.add(row)
+    session.commit()
+    return {"reset": len(rows)}

@@ -19,3 +19,7 @@ export function remove(id) {
 export function tags(id) {
   return get(`/collections/${id}/tags`)
 }
+
+export function resetNotExperienced(id) {
+  return post(`/collections/${id}/not-experienced/reset`)
+}

@@ -8,7 +8,7 @@ from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
 from app.elo import apply_match_result
 from app.models import ActiveSession, MediaItem, User
-from app.pairing import NoEligibleItemsError, select_matchup
+from app.pairing import NoEligibleItemsError, select_matchup, select_opponent
 from app.schemas import MatchupRead, MatchupResultNotExperienced, MatchupResultWinner, MediaItemRead
 from app.security import get_current_user
 
@@ -87,14 +87,29 @@ def submit_matchup_result(
         loser_stats.match_count += 1
         session.add(winner_stats)
         session.add(loser_stats)
+        active.current_pair_item_ids = None
     else:
         if data.item_id not in current_pair:
             raise HTTPException(status_code=400, detail="Item is not part of the active matchup")
         stats = get_or_create_collection_item(session, collection_id, data.item_id)
         stats.not_experienced = True
         session.add(stats)
+        session.flush()
 
-    active.current_pair_item_ids = None
+        # Only the rejected title is replaced. Discarding the pair would
+        # re-draw both, moving the card the user was still weighing.
+        ordered = list(active.current_pair_item_ids or [])
+        kept_id = next((i for i in ordered if i != data.item_id), None)
+        try:
+            if kept_id is None:
+                raise NoEligibleItemsError("No surviving item to keep")
+            opponent_id = select_opponent(session, collection_id, active.tag_filter, kept_id)
+            active.current_pair_item_ids = (
+                [kept_id, opponent_id] if ordered.index(kept_id) == 0 else [opponent_id, kept_id]
+            )
+        except NoEligibleItemsError:
+            # Nothing left to pair it with; the next GET reports that properly.
+            active.current_pair_item_ids = None
     session.add(active)
     session.commit()
     return {"detail": "Recorded"}
