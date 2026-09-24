@@ -46,7 +46,18 @@ def lookup_rawg(client: httpx.Client, api_key: str, title: str) -> dict | None:
     if not data or not data.get("results"):
         return None
     result = data["results"][0]
-    return {"poster_url": result.get("background_image"), "summary": result.get("description_raw")}
+
+    # RAWG's search results carry artwork but no description; that lives only
+    # on the per-game endpoint, so the summary costs a second request. A
+    # failure there still leaves a usable poster.
+    summary = None
+    game_id = result.get("id")
+    if game_id:
+        detail = _safe_get(client, f"https://api.rawg.io/api/games/{game_id}", {"key": api_key})
+        if detail:
+            summary = detail.get("description_raw") or None
+
+    return {"poster_url": result.get("background_image"), "summary": summary}
 
 
 def lookup_steamgriddb(client: httpx.Client, api_key: str, title: str) -> dict | None:

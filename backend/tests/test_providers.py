@@ -38,15 +38,48 @@ def test_lookup_omdb_handles_not_found_response():
 
 
 @respx.mock
-def test_lookup_rawg_returns_poster_and_summary():
+def test_lookup_rawg_fetches_the_detail_endpoint_for_the_description():
+    # RAWG's list response carries no description at all — only the per-game
+    # detail endpoint does. An earlier version of this test mocked a list row
+    # containing description_raw, a shape RAWG never returns, so it passed
+    # while the provider could not actually produce a summary.
     respx.get("https://api.rawg.io/api/games").mock(
         return_value=Response(
-            200, json={"results": [{"background_image": "http://x/game.jpg", "description_raw": "A game."}]}
+            200,
+            json={"results": [{"id": 4200, "name": "Portal 2", "background_image": "http://x/game.jpg"}]},
         )
+    )
+    respx.get("https://api.rawg.io/api/games/4200").mock(
+        return_value=Response(200, json={"description_raw": "A game."})
     )
     with Client() as client:
         result = lookup_rawg(client, "fake-key", "Portal 2")
     assert result == {"poster_url": "http://x/game.jpg", "summary": "A game."}
+
+
+@respx.mock
+def test_lookup_rawg_still_returns_the_poster_when_the_detail_call_fails():
+    respx.get("https://api.rawg.io/api/games").mock(
+        return_value=Response(
+            200,
+            json={"results": [{"id": 4200, "name": "Portal 2", "background_image": "http://x/game.jpg"}]},
+        )
+    )
+    respx.get("https://api.rawg.io/api/games/4200").mock(return_value=Response(503))
+    with Client() as client:
+        result = lookup_rawg(client, "fake-key", "Portal 2")
+    assert result == {"poster_url": "http://x/game.jpg", "summary": None}
+
+
+@respx.mock
+def test_lookup_rawg_skips_the_detail_call_when_the_result_has_no_id():
+    route = respx.get("https://api.rawg.io/api/games").mock(
+        return_value=Response(200, json={"results": [{"background_image": "http://x/game.jpg"}]})
+    )
+    with Client() as client:
+        result = lookup_rawg(client, "fake-key", "Portal 2")
+    assert result == {"poster_url": "http://x/game.jpg", "summary": None}
+    assert route.call_count == 1
 
 
 @respx.mock
