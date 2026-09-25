@@ -129,9 +129,17 @@ describe('LeaderboardView', () => {
     const wrapper = mountWithPinia()
     await flushPromises()
 
+    // The reload after a reset must answer like the real endpoint: a mock that
+    // returns {reset: n} for every call left ranked/not_experienced undefined
+    // and crashed the render, which surfaced only as an unhandled error
+    // alongside a passing test.
     global.fetch = vi.fn((url) => {
-      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
-      return Promise.resolve(jsonResponse({ reset: 1 }))
+      const target = String(url)
+      if (target.includes('/not-experienced/reset')) return Promise.resolve(jsonResponse({ reset: 1 }))
+      if (target.includes('/leaderboard')) {
+        return Promise.resolve(jsonResponse({ ranked: board.ranked, not_experienced: [] }))
+      }
+      return Promise.resolve(jsonResponse(collectionsList))
     })
     await wrapper.find('.reset-not-experienced').trigger('click')
     await flushPromises()
@@ -141,6 +149,36 @@ describe('LeaderboardView', () => {
     )
     expect(call).toBeTruthy()
     expect(call[1].method).toBe('POST')
+    // The tier goes away once nothing is skipped.
+    expect(wrapper.find('.skipped-section').exists()).toBe(false)
+  })
+
+  it('reports a failed leaderboard load instead of rendering nothing', async () => {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve({
+        ok: false,
+        status: 500,
+        headers: new Map([['content-type', 'application/json']]),
+        json: async () => ({ detail: 'Leaderboard unavailable' }),
+      })
+    })
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    expect(wrapper.find('.error').text()).toBe('Leaderboard unavailable')
+  })
+
+  it('survives a response missing its arrays rather than crashing the render', async () => {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse({}))
+    })
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents({ name: 'LeaderboardTierRow' })).toHaveLength(0)
+    expect(wrapper.find('.skipped-section').exists()).toBe(false)
   })
 
   it('offers no reset when nothing has been skipped', async () => {

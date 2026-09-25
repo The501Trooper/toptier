@@ -142,20 +142,26 @@ test.describe('leaderboard layout', () => {
 })
 
 test.describe('summary length', () => {
+  // Scoped to the fixture item with the deliberately long description rather
+  // than "the first card with a toggle": at mobile's tighter three-line clamp
+  // both cards legitimately have one, and that filter then matches two
+  // elements.
+  const longCard = (page) => page.locator('.matchup-card').filter({ hasText: 'E2E Bravo' })
+
   test('a long description is clamped and can be expanded in place', async ({ page }) => {
     await gotoMatchup(page)
 
-    const toggle = page.locator('.summary-toggle').first()
+    const card = longCard(page)
+    const toggle = card.locator('.summary-toggle')
+    const summary = card.locator('.summary')
     await expect(toggle).toBeVisible()
     await expect(toggle).toHaveText(/Show more/)
 
-    const summary = page.locator('.matchup-card', { has: toggle }).locator('.summary')
     const collapsed = (await summary.boundingBox()).height
 
     await toggle.click()
     await expect(toggle).toHaveText(/Show less/)
-    const expandedHeight = (await summary.boundingBox()).height
-    expect(expandedHeight).toBeGreaterThan(collapsed)
+    expect((await summary.boundingBox()).height).toBeGreaterThan(collapsed)
 
     await toggle.click()
     expect((await summary.boundingBox()).height).toBeCloseTo(collapsed, 0)
@@ -164,26 +170,24 @@ test.describe('summary length', () => {
   test('an expanded description stays bounded rather than running off the page', async ({ page }) => {
     await gotoMatchup(page)
 
-    const toggle = page.locator('.summary-toggle').first()
-    await expect(toggle).toBeVisible()
-    await toggle.click()
+    const card = longCard(page)
+    await card.locator('.summary-toggle').click()
 
-    const summary = page.locator('.matchup-card', { has: toggle }).locator('.summary')
     // Expanded still scrolls internally, so a six-thousand-character blurb
     // cannot dwarf the poster beside it.
-    expect((await summary.boundingBox()).height).toBeLessThanOrEqual(310)
+    expect((await card.locator('.summary').boundingBox()).height).toBeLessThanOrEqual(310)
   })
 
-  test('a short description offers no expander', async ({ page }) => {
+  test('a description that fits gets no expander', async ({ page }) => {
+    // Desktop only: the clamp is five lines here and three on mobile, and the
+    // fixture's shorter summary wraps past three at phone width — so it
+    // correctly gets an expander there, and there is no viewport-independent
+    // card that never needs one.
+    test.skip(test.info().project.name !== 'desktop', 'clamp height differs per breakpoint')
     await gotoMatchup(page)
 
-    const cards = page.locator('.matchup-card')
-    const count = await cards.count()
-    let withoutToggle = 0
-    for (let i = 0; i < count; i += 1) {
-      if ((await cards.nth(i).locator('.summary-toggle').count()) === 0) withoutToggle += 1
-    }
-    // The fixture pairs one long description against one short one.
-    expect(withoutToggle).toBeGreaterThan(0)
+    const shortCard = page.locator('.matchup-card').filter({ hasText: 'E2E Alpha' })
+    await expect(shortCard).toBeVisible()
+    await expect(shortCard.locator('.summary-toggle')).toHaveCount(0)
   })
 })

@@ -20,6 +20,7 @@ const notExperienced = ref([])
 const tag = ref(null)
 const view = ref('tiers')
 const resetting = ref(false)
+const error = ref('')
 
 // "Not interacted with" is jargon; say what the collection actually holds.
 const SKIPPED_LABELS = {
@@ -36,9 +37,12 @@ const skippedLabel = computed(
 async function resetNotExperienced() {
   if (!collections.selectedId) return
   resetting.value = true
+  error.value = ''
   try {
     await collectionsApi.resetNotExperienced(collections.selectedId)
     await load()
+  } catch (err) {
+    error.value = err.body?.detail || 'Could not put those items back.'
   } finally {
     resetting.value = false
   }
@@ -67,13 +71,31 @@ async function load() {
   if (!collections.selectedId) return
   const params = new URLSearchParams({ collection_id: collections.selectedId })
   if (tag.value) params.set('tag', tag.value)
-  const board = await get(`/leaderboard?${params.toString()}`)
-  ranked.value = board.ranked
-  notExperienced.value = board.not_experienced
+  error.value = ''
+  try {
+    const board = await get(`/leaderboard?${params.toString()}`)
+    // Defaulted rather than assigned straight through: both are read as
+    // arrays by a computed and by the template, so an unexpected response
+    // shape took down the render with an unhandled error rather than showing
+    // anything useful.
+    ranked.value = board?.ranked ?? []
+    notExperienced.value = board?.not_experienced ?? []
+  } catch (err) {
+    ranked.value = []
+    notExperienced.value = []
+    error.value = err.body?.detail || 'Could not load the leaderboard.'
+  }
 }
 
 async function markExperienced(itemId) {
-  await patch(`/media/${itemId}/stats?collection_id=${collections.selectedId}`, { not_experienced: false })
+  try {
+    await patch(`/media/${itemId}/stats?collection_id=${collections.selectedId}`, {
+      not_experienced: false,
+    })
+  } catch (err) {
+    error.value = err.body?.detail || 'Could not put that item back.'
+    return
+  }
   await load()
 }
 
@@ -100,6 +122,8 @@ onMounted(async () => {
       <UiButton class="export-link" variant="ghost" :href="exportUrl('markdown')" download>Export Markdown</UiButton>
       <UiButton class="export-link" variant="ghost" :href="exportUrl('json')" download>Export JSON</UiButton>
     </header>
+
+    <p v-if="error" class="error">{{ error }}</p>
 
     <NoCollectionsNotice v-if="collections.loaded && collections.items.length === 0" />
 
@@ -184,6 +208,12 @@ onMounted(async () => {
 
 .not-experienced-toggle {
   align-self: flex-start;
+}
+
+.error {
+  margin: 0 0 14px;
+  color: var(--danger-text);
+  font-size: 12.5px;
 }
 
 .skipped-section {
