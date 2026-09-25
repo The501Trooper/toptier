@@ -140,3 +140,50 @@ test.describe('leaderboard layout', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 })
+
+test.describe('summary length', () => {
+  test('a long description is clamped and can be expanded in place', async ({ page }) => {
+    await gotoMatchup(page)
+
+    const toggle = page.locator('.summary-toggle').first()
+    await expect(toggle).toBeVisible()
+    await expect(toggle).toHaveText(/Show more/)
+
+    const summary = page.locator('.matchup-card', { has: toggle }).locator('.summary')
+    const collapsed = (await summary.boundingBox()).height
+
+    await toggle.click()
+    await expect(toggle).toHaveText(/Show less/)
+    const expandedHeight = (await summary.boundingBox()).height
+    expect(expandedHeight).toBeGreaterThan(collapsed)
+
+    await toggle.click()
+    expect((await summary.boundingBox()).height).toBeCloseTo(collapsed, 0)
+  })
+
+  test('an expanded description stays bounded rather than running off the page', async ({ page }) => {
+    await gotoMatchup(page)
+
+    const toggle = page.locator('.summary-toggle').first()
+    await expect(toggle).toBeVisible()
+    await toggle.click()
+
+    const summary = page.locator('.matchup-card', { has: toggle }).locator('.summary')
+    // Expanded still scrolls internally, so a six-thousand-character blurb
+    // cannot dwarf the poster beside it.
+    expect((await summary.boundingBox()).height).toBeLessThanOrEqual(310)
+  })
+
+  test('a short description offers no expander', async ({ page }) => {
+    await gotoMatchup(page)
+
+    const cards = page.locator('.matchup-card')
+    const count = await cards.count()
+    let withoutToggle = 0
+    for (let i = 0; i < count; i += 1) {
+      if ((await cards.nth(i).locator('.summary-toggle').count()) === 0) withoutToggle += 1
+    }
+    // The fixture pairs one long description against one short one.
+    expect(withoutToggle).toBeGreaterThan(0)
+  })
+})

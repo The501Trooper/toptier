@@ -1,4 +1,6 @@
 <script setup>
+import { nextTick, onMounted, ref, watch } from 'vue'
+
 import { usePosterFallback } from '../composables/usePosterFallback'
 import UiButton from '../ui/UiButton.vue'
 
@@ -10,6 +12,32 @@ const props = defineProps({
 const emit = defineEmits(['pick', 'not-experienced'])
 
 const { showPoster, markFailed } = usePosterFallback()
+
+const summaryEl = ref(null)
+const summaryExpanded = ref(false)
+const summaryClipped = ref(false)
+
+// Descriptions run from a sentence to several thousand characters — a RAWG
+// game blurb can be forty lines — so they are clamped and only offer an
+// expander when there is genuinely more to read. Measured rather than guessed
+// from length, since the same text wraps differently at different widths.
+function measureSummary() {
+  const el = summaryEl.value
+  summaryClipped.value = el ? el.scrollHeight - el.clientHeight > 1 : false
+}
+
+onMounted(() => nextTick(measureSummary))
+
+watch(
+  () => props.item.id,
+  async () => {
+    // A new pair should not arrive pre-expanded, pushing Choose down before
+    // the reader has got to it.
+    summaryExpanded.value = false
+    await nextTick()
+    measureSummary()
+  },
+)
 </script>
 
 <template>
@@ -32,7 +60,22 @@ const { showPoster, markFailed } = usePosterFallback()
         <div v-if="item.tags?.length" class="tags">
           <span v-for="tag in item.tags" :key="tag" class="tag">{{ tag }}</span>
         </div>
-        <p v-if="item.summary" class="summary">{{ item.summary }}</p>
+        <p
+          v-if="item.summary"
+          ref="summaryEl"
+          class="summary"
+          :class="{ expanded: summaryExpanded }"
+        >
+          {{ item.summary }}
+        </p>
+        <UiButton
+          v-if="summaryClipped"
+          variant="plain"
+          class="summary-toggle"
+          @click.stop="summaryExpanded = !summaryExpanded"
+        >
+          {{ summaryExpanded ? 'Show less' : 'Show more' }}
+        </UiButton>
       </div>
 
       <div class="action-row">
@@ -173,6 +216,27 @@ const { showPoster, markFailed } = usePosterFallback()
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.summary.expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  /* Bounded even when expanded: the longest description in this library runs
+     past six thousand characters, which would otherwise dwarf the poster. */
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.summary-toggle {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--accent-text);
 }
 
 .action-row {

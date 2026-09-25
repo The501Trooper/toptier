@@ -22,7 +22,18 @@ const ITEMS = [
       'A summary long enough to wrap across several lines so the card is not sized by a single short line of text.',
     tags: ['alpha', 'fixture'],
   },
-  { title: 'E2E Bravo', summary: 'A short summary.', tags: ['bravo'] },
+  {
+    title: 'E2E Bravo',
+    // Long on purpose: the descriptions this app imports run past six thousand
+    // characters, and the clamp only matters for those.
+    summary: (
+      'A deliberately long description used to exercise the summary clamp. ' +
+      'It repeats itself so that it wraps well past the collapsed line limit at any '
+      + 'realistic card width, which is the only way to test that clamping and '
+      + 'expanding actually work in a browser. '
+    ).repeat(8),
+    tags: ['bravo'],
+  },
   { title: 'E2E Charlie', summary: 'Marked as not experienced.', tags: ['charlie'] },
 ]
 
@@ -37,20 +48,21 @@ async function seed() {
     )
   }
 
+  // Rebuilt from scratch each run rather than topped up: seeding that only
+  // adds missing titles silently keeps yesterday's fixture when the data in
+  // this file changes, and the tests then assert against stale content.
+  // Deleting the collection reclaims its items, so nothing accumulates.
   const existing = await (await api.get('/api/collections')).json()
-  let collection = existing.find((c) => c.name === COLLECTION)
-  if (!collection) {
-    collection = await (
-      await api.post('/api/collections', { data: { name: COLLECTION, media_type: 'movie' } })
-    ).json()
-  }
+  const stale = existing.find((c) => c.name === COLLECTION)
+  if (stale) await api.delete(`/api/collections/${stale.id}`)
 
-  const present = await (await api.get(`/api/media?collection_id=${collection.id}`)).json()
-  const haveTitles = new Set(present.map((i) => i.title))
+  const collection = await (
+    await api.post('/api/collections', { data: { name: COLLECTION, media_type: 'movie' } })
+  ).json()
+
   const created = {}
 
   for (const item of ITEMS) {
-    if (haveTitles.has(item.title)) continue
     const resp = await api.post('/api/media', {
       data: {
         title: item.title,
@@ -66,7 +78,7 @@ async function seed() {
 
   // One item has to sit in the not-interacted-with section for the leaderboard
   // toggle to render at all.
-  const charlie = created['E2E Charlie'] ?? present.find((i) => i.title === 'E2E Charlie')?.id
+  const charlie = created['E2E Charlie']
   if (charlie) {
     await api.patch(`/api/media/${charlie}/stats?collection_id=${collection.id}`, {
       data: { not_experienced: true },
