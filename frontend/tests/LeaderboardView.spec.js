@@ -48,15 +48,15 @@ describe('LeaderboardView', () => {
     vi.restoreAllMocks()
   })
 
-  it('defaults to tier-row view, with a tier for the skipped items', async () => {
+  it('defaults to tier-row view, with the skipped items below the tiers', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()
     expect(wrapper.findComponent({ name: 'LeaderboardTierRow' }).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'LeaderboardListRow' }).exists()).toBe(false)
-    // Two Elo tiers plus the skipped tier, which no longer hides behind a
-    // toggle — a forgotten pile of skipped titles is the thing the reset
-    // button exists to undo.
-    expect(wrapper.findAllComponents({ name: 'LeaderboardTierRow' })).toHaveLength(3)
+    // Two Elo tiers; the skipped items are their own section rather than a
+    // third tier row.
+    expect(wrapper.findAllComponents({ name: 'LeaderboardTierRow' })).toHaveLength(2)
+    expect(wrapper.find('.skipped-section').exists()).toBe(true)
   })
 
   it('switches to list view and renders LeaderboardListRow instead, with no skipped tier', async () => {
@@ -102,27 +102,44 @@ describe('LeaderboardView', () => {
     expect(wrapper.findComponent({ name: 'NoCollectionsNotice' }).exists()).toBe(true)
   })
 
-  it('shows the skipped items as their own tier without needing to be expanded', async () => {
+  it('shows the skipped items without needing to be expanded', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()
 
     // These used to hide behind a collapsed toggle, so a pile of skipped
     // titles was easy to forget about entirely.
-    const rows = wrapper.findAllComponents({ name: 'LeaderboardTierRow' })
-    const skipped = rows.find((r) => r.props('danger'))
-    expect(skipped).toBeTruthy()
-    expect(skipped.props('entries')).toHaveLength(1)
+    const tiles = wrapper.findAllComponents({ name: 'SkippedTile' })
+    expect(tiles).toHaveLength(1)
+    expect(tiles[0].props('entry').id).toBe(3)
   })
 
-  it('names the tier for the kind of media the collection holds', async () => {
+  it('keeps each Put back button in the same tile as the title it restores', async () => {
+    global.fetch = vi.fn((url, options) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      if (options?.method === 'PATCH') return Promise.resolve(jsonResponse({}))
+      return Promise.resolve(jsonResponse(board))
+    })
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    // A poster strip with a separate list of buttons underneath made it hard
+    // to tell which button belonged to which poster.
+    const tile = wrapper.find('.skipped-tile')
+    expect(tile.text()).toContain('Foundation')
+    await tile.find('.put-back').trigger('click')
+    await flushPromises()
+
+    const patch = global.fetch.mock.calls.find(([, options]) => options?.method === 'PATCH')
+    expect(patch[0]).toContain('/media/3/stats')
+    expect(JSON.parse(patch[1].body)).toEqual({ not_experienced: false })
+  })
+
+  it('names the section for the kind of media the collection holds', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()
 
     // "Not interacted with" reads as jargon; a movie library should say so.
-    const skipped = wrapper
-      .findAllComponents({ name: 'LeaderboardTierRow' })
-      .find((r) => r.props('danger'))
-    expect(skipped.props('label')).toBe('Not watched')
+    expect(wrapper.find('.skipped-label').text()).toBe('Not watched')
   })
 
   it('puts every skipped item back with one reset', async () => {

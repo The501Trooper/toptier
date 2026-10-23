@@ -6,6 +6,7 @@ import * as collectionsApi from '../api/collections'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
 import NoCollectionsNotice from '../components/NoCollectionsNotice.vue'
+import SkippedTile from '../components/SkippedTile.vue'
 import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
 import { useCollectionsStore } from '../stores/collections'
@@ -135,9 +136,10 @@ onMounted(async () => {
         :entries="group.entries"
       />
 
-      <div v-if="notExperienced.length > 0" class="skipped-section">
+      <section v-if="notExperienced.length > 0" class="skipped-section">
         <div class="skipped-header">
-          <span class="skipped-count">{{ notExperienced.length }} skipped</span>
+          <span class="skipped-label">{{ skippedLabel }}</span>
+          <span class="skipped-count">{{ notExperienced.length }} set aside · unranked until put back</span>
           <UiButton
             variant="ghost"
             size="sm"
@@ -149,17 +151,15 @@ onMounted(async () => {
           </UiButton>
         </div>
 
-        <LeaderboardTierRow :label="skippedLabel" :entries="notExperienced" danger />
-
-        <ul class="not-experienced-actions">
-          <li v-for="entry in notExperienced" :key="entry.id" class="skipped-row">
-            <span class="skipped-title">{{ entry.title }}</span>
-            <UiButton variant="ghost" size="sm" @click="markExperienced(entry.id)">
-              Put back
-            </UiButton>
-          </li>
+        <ul class="skipped-grid">
+          <SkippedTile
+            v-for="entry in notExperienced"
+            :key="entry.id"
+            :entry="entry"
+            @put-back="markExperienced"
+          />
         </ul>
-      </div>
+      </section>
     </div>
 
     <div v-else class="list-rows">
@@ -219,13 +219,27 @@ onMounted(async () => {
 .skipped-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-button);
 }
 
 .skipped-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.skipped-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: var(--radius-chip);
+  background: var(--danger-tint);
+  color: var(--danger-text);
 }
 
 .skipped-count {
@@ -234,27 +248,24 @@ onMounted(async () => {
   margin-right: auto;
 }
 
-.skipped-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 0;
-}
-
-.skipped-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.not-experienced-actions {
+.skipped-grid {
   list-style: none;
   padding: 0;
   margin: 0;
-  color: var(--text-muted);
-  font-size: 12.5px;
-  /* A long backlog would otherwise run to hundreds of rows and bury the
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+  /* A long backlog would otherwise run to hundreds of tiles and bury the
      tiers above it. */
-  max-height: 260px;
+  max-height: 560px;
   overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  /* Three across on a phone rather than two oversized posters. */
+  .skipped-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 8px;
+  }
 }
 </style>

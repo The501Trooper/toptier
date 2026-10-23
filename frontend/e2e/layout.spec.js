@@ -127,7 +127,7 @@ test.describe('leaderboard layout', () => {
     // It used to hide behind a collapsed toggle, which made a growing pile of
     // skipped titles easy to forget entirely.
     await expect(page.locator('.skipped-section')).toBeVisible()
-    await expect(page.locator('.tier-row.danger')).toBeVisible()
+    await expect(page.locator('.skipped-tile').first()).toBeVisible()
   })
 
   test('tier rows do not scroll the page sideways', async ({ page }) => {
