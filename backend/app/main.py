@@ -3,7 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import create_db_and_tables, engine
-from app.legacy_migration import migrate_active_session_schema, migrate_legacy_user_media_stats
+from app.legacy_migration import (
+    migrate_active_session_last_result,
+    migrate_active_session_schema,
+    migrate_legacy_user_media_stats,
+)
 from app.routers import (
     auth,
     collections,
@@ -44,6 +48,7 @@ def on_startup() -> None:
         raise RuntimeError("JWT_SECRET must be set to a non-default value before starting the server")
     migrate_active_session_schema(engine)
     create_db_and_tables()
+    migrate_active_session_last_result(engine)
     migrate_legacy_user_media_stats(engine)
 
 

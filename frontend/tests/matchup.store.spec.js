@@ -90,4 +90,43 @@ describe('useMatchupStore', () => {
     expect(url).toContain('collection_id=3')
     expect(JSON.parse(options.body)).toEqual({ result: 'not_experienced', item_id: 42 })
   })
+
+  it('loadMatchup() reads whether the last pick can be undone', async () => {
+    const collections = useCollectionsStore()
+    collections.selectedId = 3
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse({ items: [], can_undo: true }))
+    const store = useMatchupStore()
+
+    await store.loadMatchup()
+
+    expect(store.canUndo).toBe(true)
+  })
+
+  it('undo() posts to /matchup/undo with collection_id and then reloads', async () => {
+    const collections = useCollectionsStore()
+    collections.selectedId = 3
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse({ items: [], can_undo: false }))
+    const store = useMatchupStore()
+    store.canUndo = true
+
+    await store.undo()
+
+    const [url, options] = global.fetch.mock.calls[0]
+    expect(url).toContain('/matchup/undo')
+    expect(url).toContain('collection_id=3')
+    expect(options.method).toBe('POST')
+    expect(global.fetch.mock.calls[1][0]).toContain('/matchup?')
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('undo() does nothing when there is nothing to undo', async () => {
+    const collections = useCollectionsStore()
+    collections.selectedId = 3
+    global.fetch = vi.fn()
+    const store = useMatchupStore()
+
+    await store.undo()
+
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
 })

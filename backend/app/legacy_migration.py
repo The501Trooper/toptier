@@ -18,6 +18,21 @@ def migrate_active_session_schema(engine) -> None:
         session.commit()
 
 
+def migrate_active_session_last_result(engine) -> None:
+    # create_all never adds a column to a table that already exists.
+    inspector = inspect(engine)
+    if "activesession" not in inspector.get_table_names():
+        return
+
+    columns = {col["name"] for col in inspector.get_columns("activesession")}
+    if "last_result" in columns:
+        return
+
+    with Session(engine) as session:
+        session.execute(text("ALTER TABLE activesession ADD COLUMN last_result JSON"))
+        session.commit()
+
+
 def migrate_legacy_user_media_stats(engine) -> None:
     inspector = inspect(engine)
     if "usermediastats" not in inspector.get_table_names():

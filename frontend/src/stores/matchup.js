@@ -7,6 +7,7 @@ export const useMatchupStore = defineStore('matchup', {
   state: () => ({
     items: [],
     tagFilter: null,
+    canUndo: false,
     error: '',
   }),
   actions: {
@@ -22,8 +23,10 @@ export const useMatchupStore = defineStore('matchup', {
       try {
         const result = await get(`/matchup?${params.toString()}`)
         this.items = result.items
+        this.canUndo = Boolean(result.can_undo)
       } catch (err) {
         this.items = []
+        this.canUndo = false
         this.error = err.body?.detail || 'Could not load a matchup. Broaden your filters or import more items.'
       }
     },
@@ -42,6 +45,19 @@ export const useMatchupStore = defineStore('matchup', {
         result: 'not_experienced',
         item_id: itemId,
       })
+      await this.loadMatchup()
+    },
+    async undo() {
+      const collections = useCollectionsStore()
+      if (!this.canUndo) return
+      this.canUndo = false
+      try {
+        await post(`/matchup/undo?collection_id=${collections.selectedId}`, {})
+      } catch {
+        // Most likely there was nothing left to undo (another tab already
+        // did). Reloading resyncs the button rather than replacing the cards
+        // with an error.
+      }
       await this.loadMatchup()
     },
     setTag(value) {

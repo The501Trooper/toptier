@@ -89,3 +89,94 @@ def test_two_collections_rank_the_same_item_independently(auth_client, make_coll
     big_ratings = {e["title"]: e["elo_rating"] for e in big_board["ranked"]}
     assert any(small_ratings[t] != 1500.0 for t in small_ratings)
     assert all(r == 1500.0 for r in big_ratings.values())
+
+
+def _stats(auth_client, collection_id):
+    board = auth_client.get("/api/leaderboard", params={"collection_id": collection_id}).json()
+    entries = board["ranked"] + board["not_experienced"]
+    return {e["id"]: (e["elo_rating"], e["match_count"]) for e in entries}, {e["id"] for e in board["not_experienced"]}
+
+
+def test_undo_reverts_a_winner_and_restores_the_pair(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 4)
+    before = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()
+    assert before["can_undo"] is False
+    stats_before, _ = _stats(auth_client, collection_id)
+    pair = before["items"]
+
+    auth_client.post(
+        "/api/matchup/result",
+        params={"collection_id": collection_id},
+        json={"result": "winner", "winner_id": pair[0]["id"], "loser_id": pair[1]["id"]},
+    )
+    assert auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["can_undo"] is True
+
+    resp = auth_client.post("/api/matchup/undo", params={"collection_id": collection_id})
+    assert resp.status_code == 200
+
+    after = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()
+    assert [i["id"] for i in after["items"]] == [i["id"] for i in pair]
+    assert after["can_undo"] is False
+    stats_after, _ = _stats(auth_client, collection_id)
+    assert stats_after == stats_before
+
+
+def test_undo_reverts_a_not_experienced_mark(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 4)
+    pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
+    flagged_id = pair[1]["id"]
+
+    auth_client.post(
+        "/api/matchup/result",
+        params={"collection_id": collection_id},
+        json={"result": "not_experienced", "item_id": flagged_id},
+    )
+    _, skipped = _stats(auth_client, collection_id)
+    assert flagged_id in skipped
+
+    auth_client.post("/api/matchup/undo", params={"collection_id": collection_id})
+
+    _, skipped = _stats(auth_client, collection_id)
+    assert flagged_id not in skipped
+    after = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
+    assert [i["id"] for i in after] == [i["id"] for i in pair]
+
+
+def test_undo_only_remembers_one_result(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 4)
+    for _ in range(2):
+        pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
+        auth_client.post(
+            "/api/matchup/result",
+            params={"collection_id": collection_id},
+            json={"result": "winner", "winner_id": pair[0]["id"], "loser_id": pair[1]["id"]},
+        )
+
+    assert auth_client.post("/api/matchup/undo", params={"collection_id": collection_id}).status_code == 200
+    assert auth_client.post("/api/matchup/undo", params={"collection_id": collection_id}).status_code == 409
+
+
+def test_undo_with_nothing_to_undo_is_a_conflict(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 3)
+    resp = auth_client.post("/api/matchup/undo", params={"collection_id": collection_id})
+    assert resp.status_code == 409
+
+
+def test_changing_the_tag_filter_forgets_the_undo(auth_client, make_collection):
+    collection_id = make_collection("Movies", "movie")
+    _add_items(auth_client, collection_id, 4)
+    pair = auth_client.get("/api/matchup", params={"collection_id": collection_id}).json()["items"]
+    auth_client.post(
+        "/api/matchup/result",
+        params={"collection_id": collection_id},
+        json={"result": "winner", "winner_id": pair[0]["id"], "loser_id": pair[1]["id"]},
+    )
+    # The remembered pair belongs to the old filter; restoring it under a new
+    # one would show titles the filter excludes.
+    auth_client.get("/api/matchup", params={"collection_id": collection_id, "tag": "scifi"})
+    resp = auth_client.post("/api/matchup/undo", params={"collection_id": collection_id})
+    assert resp.status_code == 409

@@ -7,7 +7,7 @@ from app.collection_items import get_or_create_collection_item
 from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
 from app.elo import apply_match_result
-from app.models import ActiveSession, MediaItem, User
+from app.models import ActiveSession, CollectionItem, MediaItem, User
 from app.pairing import NoEligibleItemsError, select_matchup, select_opponent
 from app.schemas import MatchupRead, MatchupResultNotExperienced, MatchupResultWinner, MediaItemRead
 from app.security import get_current_user
@@ -42,11 +42,16 @@ def get_matchup(
     if active.tag_filter != tag:
         active.tag_filter = tag
         active.current_pair_item_ids = None
+        # The remembered pair was drawn under the old filter; restoring it
+        # would put titles on screen the new filter excludes.
+        active.last_result = None
 
     if not active.current_pair_item_ids:
         try:
             item_a_id, item_b_id = select_matchup(session, collection_id, tag)
         except NoEligibleItemsError as exc:
+            session.add(active)
+            session.commit()
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         active.current_pair_item_ids = [item_a_id, item_b_id]
 
@@ -56,7 +61,18 @@ def get_matchup(
 
     db_items = [session.get(MediaItem, item_id) for item_id in active.current_pair_item_ids]
     items = [MediaItemRead.model_validate(item, from_attributes=True) for item in db_items]
-    return MatchupRead(collection_id=collection_id, tag_filter=tag, items=items)
+    return MatchupRead(
+        collection_id=collection_id, tag_filter=tag, items=items, can_undo=active.last_result is not None
+    )
+
+
+def _snapshot(stats: CollectionItem) -> dict:
+    return {
+        "media_item_id": stats.media_item_id,
+        "elo_rating": stats.elo_rating,
+        "match_count": stats.match_count,
+        "not_experienced": stats.not_experienced,
+    }
 
 
 @router.post("/result")
@@ -75,6 +91,10 @@ def submit_matchup_result(
             raise HTTPException(status_code=400, detail="Pair does not match the active matchup")
         winner_stats = get_or_create_collection_item(session, collection_id, data.winner_id)
         loser_stats = get_or_create_collection_item(session, collection_id, data.loser_id)
+        active.last_result = {
+            "pair": list(active.current_pair_item_ids),
+            "stats": [_snapshot(winner_stats), _snapshot(loser_stats)],
+        }
         new_winner_rating, new_loser_rating = apply_match_result(
             winner_stats.elo_rating,
             winner_stats.match_count,
@@ -92,6 +112,10 @@ def submit_matchup_result(
         if data.item_id not in current_pair:
             raise HTTPException(status_code=400, detail="Item is not part of the active matchup")
         stats = get_or_create_collection_item(session, collection_id, data.item_id)
+        active.last_result = {
+            "pair": list(active.current_pair_item_ids),
+            "stats": [_snapshot(stats)],
+        }
         stats.not_experienced = True
         session.add(stats)
         session.flush()
@@ -113,3 +137,27 @@ def submit_matchup_result(
     session.add(active)
     session.commit()
     return {"detail": "Recorded"}
+
+
+@router.post("/undo")
+def undo_matchup_result(
+    collection_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    get_owned_collection_or_404(session, user.id, collection_id)
+    active = _get_or_create_session(session, user.id, collection_id)
+    if active.last_result is None:
+        raise HTTPException(status_code=409, detail="Nothing to undo")
+
+    for snapshot in active.last_result["stats"]:
+        stats = get_or_create_collection_item(session, collection_id, snapshot["media_item_id"])
+        stats.elo_rating = snapshot["elo_rating"]
+        stats.match_count = snapshot["match_count"]
+        stats.not_experienced = snapshot["not_experienced"]
+        session.add(stats)
+    active.current_pair_item_ids = active.last_result["pair"]
+    active.last_result = None
+    session.add(active)
+    session.commit()
+    return {"detail": "Undone"}

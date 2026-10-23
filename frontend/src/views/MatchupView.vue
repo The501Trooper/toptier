@@ -45,11 +45,24 @@ function notExperienced(itemId) {
   matchup.submitNotExperienced(itemId)
 }
 
+function undo() {
+  matchup.undo()
+}
+
 function skip() {
   matchup.loadMatchup()
 }
 
 function handleKeydown(event) {
+  // Typing "u" or "s" into the tag filter is not a shortcut.
+  if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  // Checked before the pair guard: the misclick being undone may have been
+  // the one that left no pair to show.
+  if (event.key.toLowerCase() === 'u' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z')) {
+    event.preventDefault()
+    undo()
+    return
+  }
   if (matchup.items.length < 2) return
   if (event.key === 'ArrowLeft') pick(matchup.items[0].id)
   else if (event.key === 'ArrowRight') pick(matchup.items[1].id)
@@ -81,9 +94,10 @@ function handleKeydown(event) {
     </div>
 
     <footer class="control-bar">
+      <UiButton variant="ghost" class="undo-button" :disabled="!matchup.canUndo" @click="undo">↶ Undo last pick</UiButton>
       <UiButton variant="ghost" @click="skip">↻ Skip matchup</UiButton>
       <router-link :to="{ name: 'leaderboard' }" class="exit-link">Exit — progress saved</router-link>
-      <span class="keyboard-hint">← / →  vote · S  skip</span>
+      <span class="keyboard-hint">← / →  vote · S  skip · U  undo</span>
     </footer>
   </div>
 </template>
@@ -140,9 +154,16 @@ function handleKeydown(event) {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 18px;
   padding: 16px;
   border-top: 1px solid var(--border-hairline);
+}
+
+.control-bar > * {
+  /* Wrap whole controls onto a new line on a narrow screen, never their
+     labels mid-phrase. */
+  white-space: nowrap;
 }
 
 .exit-link {
@@ -190,6 +211,7 @@ function handleKeydown(event) {
 
   .control-bar {
     padding: 10px 16px;
+    gap: 8px;
   }
 }
 </style>

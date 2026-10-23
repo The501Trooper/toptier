@@ -95,6 +95,7 @@ class MatchupRead(BaseModel):
     collection_id: int
     tag_filter: str | None
     items: list[MediaItemRead]
+    can_undo: bool = False
 
 
 class MatchupResultWinner(BaseModel):

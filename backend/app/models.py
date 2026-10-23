@@ -87,4 +87,8 @@ class ActiveSession(SQLModel, table=True):
     collection_id: int = Field(foreign_key="collection.id", index=True)
     tag_filter: Optional[str] = None
     current_pair_item_ids: Optional[list[int]] = Field(default=None, sa_column=Column(JSON))
+    # The state just before the most recent result: the pair it answered and
+    # each touched item's stats. One deep on purpose; it exists to take back a
+    # misclick, not to replay a history.
+    last_result: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     updated_at: datetime = Field(default_factory=datetime.utcnow)

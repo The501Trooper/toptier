@@ -26,8 +26,8 @@ function jsonResponse(body) {
 
 const stubs = { RouterLink: { template: '<a><slot /></a>', props: ['to'] } }
 
-function mountView() {
-  return mount(MatchupView, { global: { plugins: [createPinia()], stubs } })
+function mountView(options = {}) {
+  return mount(MatchupView, { global: { plugins: [createPinia()], stubs }, ...options })
 }
 
 describe('MatchupView', () => {
@@ -76,5 +76,54 @@ describe('MatchupView', () => {
     )
     expect(post).toBeTruthy()
     expect(JSON.parse(post[1].body)).toMatchObject({ result: 'winner', winner_id: 1, loser_id: 2 })
+  })
+
+  it('keeps undo disabled until there is a pick to take back', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.undo-button').attributes('disabled')).toBeDefined()
+  })
+
+  it('undoes the last pick from the button', async () => {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse({ ...matchup, can_undo: true }))
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    const button = wrapper.find('.undo-button')
+    expect(button.attributes('disabled')).toBeUndefined()
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(global.fetch.mock.calls.some(([url]) => String(url).includes('/matchup/undo'))).toBe(true)
+    // The view listens on window; left mounted, it would answer the next
+    // test's key presses too.
+    wrapper.unmount()
+  })
+
+  it('undoes the last pick with the U key, but not while typing', async () => {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse({ ...matchup, can_undo: true }))
+    })
+    const wrapper = mountView({ attachTo: document.body })
+    await flushPromises()
+    const undoCalls = () => global.fetch.mock.calls.filter(([url]) => String(url).includes('/matchup/undo'))
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', bubbles: true }))
+    await flushPromises()
+    expect(undoCalls()).toHaveLength(0)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }))
+    await flushPromises()
+    expect(undoCalls()).toHaveLength(1)
+
+    input.remove()
+    wrapper.unmount()
   })
 })
