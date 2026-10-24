@@ -11,6 +11,7 @@ from app.legacy_migration import (
 )
 from app.routers import (
     auth,
+    backup,
     collections,
     export,
     ingest,
@@ -33,6 +34,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(backup.router)
 app.include_router(media.router)
 app.include_router(matchup.router)
 app.include_router(leaderboard.router)

@@ -21,6 +21,14 @@ docker-compose up -d --build
 
 The app is available at `http://localhost:<TOPTIER_PORT>` (default 8080).
 
+## Backups
+
+The Collections page downloads a per-user backup: a JSON file holding every
+collection, sub-collection and rating, with each title's metadata so it
+restores onto a fresh install. Restoring adds the backup's collections next to
+the existing ones and never overwrites anything. Integration connections
+(Plex, Steam) are left out, since they hold access tokens.
+
 ## Local development (without Docker)
 
 ### Backend

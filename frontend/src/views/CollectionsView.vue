@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 
+import BackupCard from '../components/BackupCard.vue'
 import SubCollectionBuilder from '../components/SubCollectionBuilder.vue'
 import { useCollectionsStore } from '../stores/collections'
 import UiButton from '../ui/UiButton.vue'
@@ -213,6 +214,8 @@ async function removeCollection(id) {
       </ul>
       <p v-if="notice" class="notice">{{ notice }}</p>
     </UiCard>
+
+    <BackupCard />
   </div>
 </template>
 
