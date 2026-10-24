@@ -17,7 +17,8 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "8080:80"
+      # Host port is configurable in .env (TOPTIER_PORT); nginx listens on 80 inside.
+      - "${TOPTIER_PORT:-8080}:80"
     depends_on:
       - backend
     restart: unless-stopped

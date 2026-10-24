@@ -14,11 +14,12 @@ A media comparison and ranking app: pairwise matchups feed an Elo rating that pr
 cp .env.example .env
 # edit .env and set JWT_SECRET to a long random string
 # the provider API keys (TMDB/OMDB/TVDB/RAWG/STEAMGRIDDB) are optional
+# set TOPTIER_PORT if 8080 is taken
 
 docker-compose up -d --build
 ```
 
-The app is available at http://localhost:8080.
+The app is available at `http://localhost:<TOPTIER_PORT>` (default 8080).
 
 ## Local development (without Docker)
 
