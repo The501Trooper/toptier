@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCollectionsStore } from '../stores/collections'
 import UiButton from '../ui/UiButton.vue'
+import BrandMark from './BrandMark.vue'
 
 const auth = useAuthStore()
 const collections = useCollectionsStore()
@@ -58,7 +59,7 @@ async function copyRankedList() {
 <template>
   <nav class="nav-rail">
     <div class="brand">
-      <span class="brand-mark" />
+      <BrandMark />
       <span class="brand-name">MediaRanker</span>
     </div>
 
@@ -141,8 +142,6 @@ async function copyRankedList() {
 .brand-mark {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
-  background: var(--accent);
 }
 
 .brand-name {

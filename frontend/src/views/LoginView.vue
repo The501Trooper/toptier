@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import BrandMark from '../components/BrandMark.vue'
 import { useAuthStore } from '../stores/auth'
 import UiButton from '../ui/UiButton.vue'
 import UiInput from '../ui/UiInput.vue'
@@ -33,7 +34,7 @@ async function submit() {
   <div class="login-page">
     <div class="login-card">
       <div class="brand">
-        <span class="brand-mark" />
+        <BrandMark />
         <span class="brand-name">MediaRanker</span>
       </div>
       <p class="caption">self-hosted · no account needed</p>
@@ -87,8 +88,6 @@ async function submit() {
 .brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--accent);
 }
 
 .brand-name {
