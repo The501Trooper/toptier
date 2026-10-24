@@ -140,4 +140,30 @@ describe('sub-collections', () => {
     )
     expect(wrapper.find('.notice').text()).toBe('Reset 2 ratings in Marvel.')
   })
+
+  it("adds more of the parent's titles, leaving out the ones already there", async () => {
+    let sentBody = null
+    const wrapper = await mountView()
+    routeFetch({
+      '/collections/2/items': (options) => {
+        sentBody = JSON.parse(options.body)
+        return { added: 1, collection: { ...COLLECTIONS[1], item_count: 3 } }
+      },
+      // Marvel already holds Iron Man and Thor.
+      'collection_id=2': { ranked: [LEADERBOARD.ranked[0], LEADERBOARD.ranked[2]], not_experienced: [] },
+    })
+
+    await button(rowFor(wrapper, 'Marvel'), 'Add titles').trigger('click')
+    await flushPromises()
+
+    const builder = wrapper.find('.sub-builder')
+    expect(builder.findAll('.title-toggle .title').map((t) => t.text())).toEqual(['Heat', 'Eternals'])
+    await builder.findAll('.title-toggle')[1].trigger('click')
+    await builder.trigger('submit')
+    await flushPromises()
+
+    expect(sentBody).toEqual({ media_item_ids: [13] })
+    expect(rowFor(wrapper, 'Marvel').find('.collection-meta').text()).toBe('movie · 3 items · from Movies')
+    expect(wrapper.find('.notice').text()).toBe('Added 1 title to Marvel.')
+  })
 })

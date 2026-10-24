@@ -62,6 +62,10 @@ class SubCollectionCreate(BaseModel):
     fresh: bool = False
 
 
+class SubCollectionAdd(BaseModel):
+    media_item_ids: list[int] = Field(min_length=1)
+
+
 class PlexConnectionCreate(BaseModel):
     server_url: str
     token: str

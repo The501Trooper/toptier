@@ -127,6 +127,12 @@ export const useCollectionsStore = defineStore('collections', {
       writeStoredSelection(this.selectedId)
       return created
     },
+    async addToSub(id, mediaItemIds) {
+      const { added, collection } = await collectionsApi.addToSub(id, mediaItemIds)
+      const index = this.items.findIndex((c) => c.id === id)
+      if (index !== -1) this.items[index] = collection
+      return added
+    },
     resetRatings(id) {
       return collectionsApi.resetRatings(id)
     },

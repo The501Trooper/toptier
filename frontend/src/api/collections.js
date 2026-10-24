@@ -35,3 +35,7 @@ export function resetRatings(id) {
 export function mergeIntoParent(id) {
   return post(`/collections/${id}/merge`)
 }
+
+export function addToSub(id, mediaItemIds) {
+  return post(`/collections/${id}/items`, { media_item_ids: mediaItemIds })
+}

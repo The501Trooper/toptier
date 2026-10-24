@@ -258,3 +258,44 @@ def test_merge_clears_the_parents_undo(auth_client, make_collection, session):
 def test_merge_requires_a_parent(auth_client, make_collection):
     standalone = make_collection("Movies", "movie")
     assert auth_client.post(f"/api/collections/{standalone}/merge").status_code == 400
+
+
+def _add_to_sub(auth_client, sub, media_item_ids):
+    return auth_client.post(f"/api/collections/{sub}/items", json={"media_item_ids": media_item_ids})
+
+
+def test_adding_titles_copies_the_parents_rating_as_unsettled(auth_client, make_collection, session):
+    parent, ids = _parent_with_items(auth_client, make_collection, session, [("Iron Man", 1700), ("Thor", 1400)])
+    sub = _create_sub(auth_client, parent, [ids["Iron Man"]]).json()["id"]
+
+    resp = _add_to_sub(auth_client, sub, [ids["Thor"]])
+
+    assert resp.status_code == 200
+    assert resp.json()["added"] == 1
+    assert resp.json()["collection"]["item_count"] == 2
+    thor = _stats(session, sub)[ids["Thor"]]
+    assert thor.elo_rating == 1400
+    assert thor.match_count == 4
+
+
+def test_adding_a_title_already_present_changes_nothing(auth_client, make_collection, session):
+    parent, ids = _parent_with_items(auth_client, make_collection, session, [("Iron Man", 1700)])
+    sub = _create_sub(auth_client, parent, [ids["Iron Man"]], fresh=True).json()["id"]
+
+    resp = _add_to_sub(auth_client, sub, [ids["Iron Man"]])
+
+    assert resp.json()["added"] == 0
+    assert _stats(session, sub)[ids["Iron Man"]].elo_rating == 1500
+
+
+def test_adding_rejects_titles_not_in_the_parent(auth_client, make_collection, session):
+    parent, ids = _parent_with_items(auth_client, make_collection, session, [("Iron Man", 1700)])
+    sub = _create_sub(auth_client, parent, [ids["Iron Man"]]).json()["id"]
+    stranger = _add(auth_client, make_collection("Other", "movie"), "Heat")
+
+    assert _add_to_sub(auth_client, sub, [stranger]).status_code == 400
+
+
+def test_adding_requires_a_sub_collection(auth_client, make_collection, session):
+    parent, ids = _parent_with_items(auth_client, make_collection, session, [("Iron Man", 1700)])
+    assert _add_to_sub(auth_client, parent, [ids["Iron Man"]]).status_code == 400

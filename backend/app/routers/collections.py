@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
 from app.collections_service import (
+    add_to_sub_collection,
     create_collection,
     create_sub_collection,
     delete_collection,
@@ -14,7 +15,7 @@ from app.collections_service import (
 )
 from app.db import get_session
 from app.models import Collection, CollectionItem, User
-from app.schemas import CollectionCreate, CollectionRead, CollectionUpdate, SubCollectionCreate
+from app.schemas import CollectionCreate, CollectionRead, CollectionUpdate, SubCollectionAdd, SubCollectionCreate
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/collections", tags=["collections"])
@@ -136,3 +137,17 @@ def merge(
     """Carry a sub-collection's order back into the collection it came from."""
     collection = get_owned_collection_or_404(session, user.id, collection_id)
     return {"moved": merge_into_parent(session, collection)}
+
+
+@router.post("/{collection_id}/items")
+def add_items(
+    collection_id: int,
+    data: SubCollectionAdd,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Add more of the parent's titles to a sub-collection."""
+    collection = get_owned_collection_or_404(session, user.id, collection_id)
+    added = add_to_sub_collection(session, collection, data.media_item_ids)
+    counts = {c.id: count for c, count in list_collections_with_counts(session, user.id)}
+    return {"added": added, "collection": _to_read(collection, counts.get(collection.id, 0))}

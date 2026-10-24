@@ -18,6 +18,7 @@ const confirmingDeleteId = ref(null)
 // second click: { id, kind } names the row and the action awaiting it.
 const confirming = ref(null)
 const buildingFromId = ref(null)
+const addingToId = ref(null)
 const error = ref('')
 const notice = ref('')
 
@@ -64,6 +65,8 @@ function askToDelete(collection) {
   confirmingDeleteId.value = collection.id
 }
 
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
 function parentOf(collection) {
   return collection.parent_id != null ? collections.byId(collection.parent_id) : null
 }
@@ -78,9 +81,14 @@ function isConfirming(collection, kind) {
   return confirming.value?.id === collection.id && confirming.value.kind === kind
 }
 
+function onTitlesAdded(collection, added) {
+  addingToId.value = null
+  notice.value = `Added ${plural(added, 'title')} to ${collection.name}.`
+}
+
 function onSubCreated(created) {
   buildingFromId.value = null
-  notice.value = `Created ${created.name} with ${created.item_count} titles.`
+  notice.value = `Created ${created.name} with ${plural(created.item_count, 'title')}.`
 }
 
 async function restartRatings(collection) {
@@ -88,7 +96,7 @@ async function restartRatings(collection) {
   try {
     const { reset } = await collections.resetRatings(collection.id)
     confirming.value = null
-    notice.value = `Reset ${reset} ratings in ${collection.name}.`
+    notice.value = `Reset ${plural(reset, 'rating')} in ${collection.name}.`
   } catch (err) {
     error.value = err.body?.detail || 'Failed to restart the rankings.'
   }
@@ -103,7 +111,7 @@ async function mergeIntoParent(collection) {
     notice.value =
       moved === 0
         ? `${parent.name} already matches ${collection.name}'s order.`
-        : `Moved ${moved} titles in ${parent.name}. A few matchups there will settle them against their new neighbours.`
+        : `Moved ${plural(moved, 'title')} in ${parent.name}. A few matchups there will settle them against their new neighbours.`
   } catch (err) {
     error.value = err.body?.detail || 'Failed to merge into the parent collection.'
   }
@@ -176,6 +184,7 @@ async function removeCollection(id) {
             <UiButton size="sm" @click="startRename(collection)">Rename</UiButton>
             <UiButton size="sm" @click="buildingFromId = collection.id">New sub-collection</UiButton>
             <template v-if="parentOf(collection)">
+              <UiButton size="sm" @click="addingToId = collection.id">Add titles</UiButton>
               <UiButton size="sm" @click="confirming = { id: collection.id, kind: 'restart' }">
                 Restart rankings
               </UiButton>
@@ -191,6 +200,14 @@ async function removeCollection(id) {
             class="builder"
             @created="onSubCreated"
             @cancel="buildingFromId = null"
+          />
+          <SubCollectionBuilder
+            v-if="addingToId === collection.id && parentOf(collection)"
+            :parent="parentOf(collection)"
+            :target="collection"
+            class="builder"
+            @added="(added) => onTitlesAdded(collection, added)"
+            @cancel="addingToId = null"
           />
         </li>
       </ul>

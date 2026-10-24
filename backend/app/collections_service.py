@@ -101,10 +101,11 @@ def list_collection_tags(session: Session, collection_id: int) -> list[str]:
     return sorted({tag for item in rows for tag in (item.tags or [])})
 
 
-# A title that changed slots in a merge has never met its new neighbours.
-# Capping its match count puts it back near the front of the pairing queue
-# with the highest K-factor, so a few matchups settle it.
-MERGED_MATCH_COUNT_CAP = 4
+# A title that changed slots in a merge, or just joined a sub-collection, has
+# never met its new neighbours. Capping its match count puts it back near the
+# front of the pairing queue with the highest K-factor, so a few matchups
+# settle it.
+UNSETTLED_MATCH_COUNT_CAP = 4
 # How far past its only ranked neighbour a returning title is placed when it
 # lands at the top or bottom of the sub-collection's order.
 MERGE_EDGE_GAP = 50.0
@@ -218,10 +219,43 @@ def merge_into_parent(session: Session, child: Collection) -> int:
             continue
         target.elo_rating = rating
         target.not_experienced = False
-        target.match_count = min(target.match_count, MERGED_MATCH_COUNT_CAP)
+        target.match_count = min(target.match_count, UNSETTLED_MATCH_COUNT_CAP)
         session.add(target)
         moved += 1
 
     _clear_active_sessions(session, child.parent_id, keep_pair=True)
     session.commit()
     return moved
+
+
+def add_to_sub_collection(session: Session, child: Collection, media_item_ids: list[int]) -> int:
+    """Copy more of the parent's titles into a sub-collection; return how many were new.
+
+    The parent's rating is the best first guess at where a title sits, but it
+    has not been compared within this group, so it is marked unsettled.
+    """
+    if child.parent_id is None:
+        raise HTTPException(status_code=400, detail="Only a sub-collection takes titles from a parent")
+
+    parent_items = _items_by_media_id(session, child.parent_id)
+    if any(media_id not in parent_items for media_id in media_item_ids):
+        raise HTTPException(status_code=400, detail="Some titles are not in the parent collection")
+
+    existing = _items_by_media_id(session, child.id)
+    added = 0
+    for media_id in dict.fromkeys(media_item_ids):
+        if media_id in existing:
+            continue
+        source = parent_items[media_id]
+        session.add(
+            CollectionItem(
+                collection_id=child.id,
+                media_item_id=media_id,
+                elo_rating=source.elo_rating,
+                match_count=min(source.match_count, UNSETTLED_MATCH_COUNT_CAP),
+                not_experienced=source.not_experienced,
+            )
+        )
+        added += 1
+    session.commit()
+    return added

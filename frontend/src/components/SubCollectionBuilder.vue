@@ -9,9 +9,12 @@ import UiInput from '../ui/UiInput.vue'
 
 const props = defineProps({
   parent: { type: Object, required: true },
+  // An existing sub-collection to add more of the parent's titles to. Without
+  // one, the builder creates a new sub-collection.
+  target: { type: Object, default: null },
 })
 
-const emit = defineEmits(['created', 'cancel'])
+const emit = defineEmits(['created', 'added', 'cancel'])
 
 const collections = useCollectionsStore()
 const name = ref('')
@@ -29,13 +32,21 @@ const RATING_OPTIONS = [
 
 // The parent's leaderboard already lists every title it holds, in rank order,
 // which is the order someone scanning for "all the Marvel ones" expects.
+async function titleIds(collectionId) {
+  const board = await get(`/leaderboard?collection_id=${collectionId}`)
+  return new Set([...(board?.ranked ?? []), ...(board?.not_experienced ?? [])].map((e) => e.id))
+}
+
 onMounted(async () => {
   try {
     const board = await get(`/leaderboard?collection_id=${props.parent.id}`)
+    // Titles the target already holds are left out rather than shown
+    // pre-selected, since deselecting one would not remove it.
+    const present = props.target ? await titleIds(props.target.id) : new Set()
     entries.value = [
       ...(board?.ranked ?? []).map((e, i) => ({ ...e, rank: i + 1 })),
       ...(board?.not_experienced ?? []).map((e) => ({ ...e, rank: null })),
-    ]
+    ].filter((e) => !present.has(e.id))
   } catch (err) {
     error.value = err.body?.detail || `Could not load the titles in ${props.parent.name}.`
   } finally {
@@ -68,8 +79,19 @@ function clearChosen() {
   chosen.value = new Set()
 }
 
-async function create() {
-  if (!name.value.trim() || chosen.value.size === 0) return
+async function submit() {
+  if (chosen.value.size === 0) return
+  if (props.target) {
+    error.value = ''
+    try {
+      const added = await collections.addToSub(props.target.id, [...chosen.value])
+      emit('added', added)
+    } catch (err) {
+      error.value = err.body?.detail || 'Failed to add the titles.'
+    }
+    return
+  }
+  if (!name.value.trim()) return
   error.value = ''
   try {
     const created = await collections.createSub(
@@ -86,17 +108,21 @@ async function create() {
 </script>
 
 <template>
-  <form class="sub-builder" @submit.prevent="create">
-    <p class="intro">
+  <form class="sub-builder" @submit.prevent="submit">
+    <p v-if="target" class="intro">
+      Add more titles from <strong>{{ parent.name }}</strong> to <strong>{{ target.name }}</strong>. They start from
+      their {{ parent.name }} rating and get compared early.
+    </p>
+    <p v-else class="intro">
       Pick titles from <strong>{{ parent.name }}</strong>. They come across with their posters and tags; nothing is
       re-imported.
     </p>
 
-    <div class="controls">
+    <div v-if="!target" class="controls">
       <UiInput v-model="name" type="text" placeholder="Name (e.g. Marvel)" required class="name-input" />
       <SegmentedControl v-model="ratings" :options="RATING_OPTIONS" />
     </div>
-    <p class="hint">
+    <p v-if="!target" class="hint">
       {{
         ratings === 'fresh'
           ? 'Every title starts level, so you rank this group from scratch.'
@@ -125,14 +151,16 @@ async function create() {
           <span v-if="entry.rank === null" class="skipped">skipped</span>
         </UiButton>
       </li>
-      <li v-if="shown.length === 0" class="hint">No titles match.</li>
+      <li v-if="shown.length === 0" class="hint">
+        {{ entries.length === 0 && target ? `Every title in ${parent.name} is already here.` : 'No titles match.' }}
+      </li>
     </ul>
 
     <div class="actions">
       <span class="count">{{ chosen.size }} selected</span>
       <UiButton variant="ghost" @click="emit('cancel')">Cancel</UiButton>
-      <UiButton type="submit" variant="primary" :disabled="chosen.size === 0 || !name.trim()">
-        Create sub-collection
+      <UiButton type="submit" variant="primary" :disabled="chosen.size === 0 || (!target && !name.trim())">
+        {{ target ? 'Add titles' : 'Create sub-collection' }}
       </UiButton>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
