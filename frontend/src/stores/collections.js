@@ -26,6 +26,28 @@ function writeStoredSelection(id) {
   }
 }
 
+// Collections in display order: each sub-collection directly beneath its
+// parent, with its nesting depth. A sub-collection whose parent is missing
+// from the list is shown at the top level rather than dropped.
+function orderAsTree(items) {
+  const ids = new Set(items.map((c) => c.id))
+  const children = new Map()
+  for (const c of items) {
+    const key = c.parent_id != null && ids.has(c.parent_id) ? c.parent_id : null
+    if (!children.has(key)) children.set(key, [])
+    children.get(key).push(c)
+  }
+  const ordered = []
+  const visit = (parentId, depth) => {
+    for (const c of children.get(parentId) || []) {
+      ordered.push({ collection: c, depth })
+      visit(c.id, depth + 1)
+    }
+  }
+  visit(null, 0)
+  return ordered
+}
+
 export const useCollectionsStore = defineStore('collections', {
   state: () => ({
     items: [],
@@ -36,6 +58,12 @@ export const useCollectionsStore = defineStore('collections', {
   getters: {
     selected(state) {
       return state.items.find((c) => c.id === state.selectedId) || null
+    },
+    tree(state) {
+      return orderAsTree(state.items)
+    },
+    byId(state) {
+      return (id) => state.items.find((c) => c.id === id) || null
     },
   },
   actions: {
@@ -83,11 +111,27 @@ export const useCollectionsStore = defineStore('collections', {
     },
     async remove(id) {
       await collectionsApi.remove(id)
-      this.items = this.items.filter((c) => c.id !== id)
+      // Sub-collections outlive their parent, detached from it.
+      this.items = this.items
+        .filter((c) => c.id !== id)
+        .map((c) => (c.parent_id === id ? { ...c, parent_id: null } : c))
       if (this.selectedId === id) {
         this.selectedId = this.items[0]?.id ?? null
         writeStoredSelection(this.selectedId)
       }
+    },
+    async createSub(parentId, name, mediaItemIds, fresh) {
+      const created = await collectionsApi.createSub(parentId, name, mediaItemIds, fresh)
+      this.items.push(created)
+      this.selectedId = created.id
+      writeStoredSelection(this.selectedId)
+      return created
+    },
+    resetRatings(id) {
+      return collectionsApi.resetRatings(id)
+    },
+    mergeIntoParent(id) {
+      return collectionsApi.mergeIntoParent(id)
     },
   },
 })

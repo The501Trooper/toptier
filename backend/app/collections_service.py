@@ -64,6 +64,15 @@ def delete_collection(session: Session, session_collection: Collection) -> None:
             if media_item is not None:
                 session.delete(media_item)
 
+    # Sub-collections hold their own copies of every rating, so they survive
+    # their parent; they just have nowhere left to merge into.
+    children = session.exec(
+        select(Collection).where(Collection.parent_id == session_collection.id)
+    ).all()
+    for child in children:
+        child.parent_id = None
+        session.add(child)
+
     # ActiveSession carries a collection_id, so a stale row would point at a
     # collection that no longer exists.
     active_sessions = session.exec(
@@ -90,3 +99,129 @@ def list_collection_tags(session: Session, collection_id: int) -> list[str]:
         .where(CollectionItem.media_item_id == MediaItem.id)
     ).all()
     return sorted({tag for item in rows for tag in (item.tags or [])})
+
+
+# A title that changed slots in a merge has never met its new neighbours.
+# Capping its match count puts it back near the front of the pairing queue
+# with the highest K-factor, so a few matchups settle it.
+MERGED_MATCH_COUNT_CAP = 4
+# How far past its only ranked neighbour a returning title is placed when it
+# lands at the top or bottom of the sub-collection's order.
+MERGE_EDGE_GAP = 50.0
+
+
+def _items_by_media_id(session: Session, collection_id: int) -> dict[int, CollectionItem]:
+    rows = session.exec(select(CollectionItem).where(CollectionItem.collection_id == collection_id)).all()
+    return {row.media_item_id: row for row in rows}
+
+
+def _clear_active_sessions(session: Session, collection_id: int, *, keep_pair: bool) -> None:
+    rows = session.exec(select(ActiveSession).where(ActiveSession.collection_id == collection_id)).all()
+    for active in rows:
+        if not keep_pair:
+            active.current_pair_item_ids = None
+        # Undo restores a snapshot taken before this change, which would
+        # quietly put the old ratings back.
+        active.last_result = None
+        session.add(active)
+
+
+def create_sub_collection(
+    session: Session, parent: Collection, name: str, media_item_ids: list[int], fresh: bool
+) -> Collection:
+    parent_items = _items_by_media_id(session, parent.id)
+    if any(media_id not in parent_items for media_id in media_item_ids):
+        raise HTTPException(status_code=400, detail="Some titles are not in the parent collection")
+
+    child = Collection(user_id=parent.user_id, name=name, media_type=parent.media_type, parent_id=parent.id)
+    session.add(child)
+    session.flush()
+
+    for media_id in dict.fromkeys(media_item_ids):
+        source = parent_items[media_id]
+        copy = CollectionItem(collection_id=child.id, media_item_id=media_id, not_experienced=source.not_experienced)
+        if not fresh:
+            copy.elo_rating = source.elo_rating
+            copy.match_count = source.match_count
+        session.add(copy)
+
+    session.commit()
+    session.refresh(child)
+    return child
+
+
+def reset_ratings(session: Session, collection: Collection) -> int:
+    """Start every comparison in a collection over; skipped titles stay skipped."""
+    rows = list(_items_by_media_id(session, collection.id).values())
+    for row in rows:
+        row.elo_rating = 1500.0
+        row.match_count = 0
+        session.add(row)
+    _clear_active_sessions(session, collection.id, keep_pair=False)
+    session.commit()
+    return len(rows)
+
+
+def _fill_unslotted(ratings: list[float | None], fallback: list[float]) -> list[float]:
+    """Place each title without a parent slot between its ranked neighbours."""
+    filled = list(ratings)
+    for index, rating in enumerate(ratings):
+        if rating is not None:
+            continue
+        above = next((r for r in reversed(ratings[:index]) if r is not None), None)
+        below = next((r for r in ratings[index + 1:] if r is not None), None)
+        if above is not None and below is not None:
+            filled[index] = (above + below) / 2
+        elif above is not None:
+            filled[index] = above - MERGE_EDGE_GAP
+        elif below is not None:
+            filled[index] = below + MERGE_EDGE_GAP
+        else:
+            filled[index] = fallback[index]
+    return filled
+
+
+def merge_into_parent(session: Session, child: Collection) -> int:
+    """Lay a sub-collection's order onto its parent and return how many moved.
+
+    The parent's ratings for these titles mark where they sit in the wider
+    ranking; the sub-collection only knows how they compare with each other.
+    So the titles trade the parent's existing slots among themselves, best
+    slot to the sub-collection's best title, and nothing outside the
+    sub-collection moves. A title skipped in the parent but ranked here has
+    no slot, so it is placed between its neighbours in the new order.
+    """
+    if child.parent_id is None:
+        raise HTTPException(status_code=400, detail="This collection has no parent to merge into")
+
+    parent_items = _items_by_media_id(session, child.parent_id)
+    ordered = sorted(
+        (
+            row
+            for row in _items_by_media_id(session, child.id).values()
+            if not row.not_experienced and row.media_item_id in parent_items
+        ),
+        key=lambda row: row.elo_rating,
+        reverse=True,
+    )
+    targets = [parent_items[row.media_item_id] for row in ordered]
+
+    slots = iter(sorted((t.elo_rating for t in targets if not t.not_experienced), reverse=True))
+    new_ratings = _fill_unslotted(
+        [None if t.not_experienced else next(slots) for t in targets],
+        [row.elo_rating for row in ordered],
+    )
+
+    moved = 0
+    for target, rating in zip(targets, new_ratings):
+        if target.elo_rating == rating and not target.not_experienced:
+            continue
+        target.elo_rating = rating
+        target.not_experienced = False
+        target.match_count = min(target.match_count, MERGED_MATCH_COUNT_CAP)
+        session.add(target)
+        moved += 1
+
+    _clear_active_sessions(session, child.parent_id, keep_pair=True)
+    session.commit()
+    return moved

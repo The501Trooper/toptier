@@ -33,6 +33,22 @@ def migrate_active_session_last_result(engine) -> None:
         session.commit()
 
 
+def migrate_collection_parent(engine) -> None:
+    # create_all never adds a column to a table that already exists.
+    inspector = inspect(engine)
+    if "collection" not in inspector.get_table_names():
+        return
+
+    columns = {col["name"] for col in inspector.get_columns("collection")}
+    if "parent_id" in columns:
+        return
+
+    with Session(engine) as session:
+        session.execute(text("ALTER TABLE collection ADD COLUMN parent_id INTEGER REFERENCES collection(id)"))
+        session.execute(text("CREATE INDEX ix_collection_parent_id ON collection (parent_id)"))
+        session.commit()
+
+
 def migrate_legacy_user_media_stats(engine) -> None:
     inspector = inspect(engine)
     if "usermediastats" not in inspector.get_table_names():

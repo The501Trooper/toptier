@@ -6,6 +6,7 @@ from app.db import create_db_and_tables, engine
 from app.legacy_migration import (
     migrate_active_session_last_result,
     migrate_active_session_schema,
+    migrate_collection_parent,
     migrate_legacy_user_media_stats,
 )
 from app.routers import (
@@ -49,6 +50,7 @@ def on_startup() -> None:
     migrate_active_session_schema(engine)
     create_db_and_tables()
     migrate_active_session_last_result(engine)
+    migrate_collection_parent(engine)
     migrate_legacy_user_media_stats(engine)
 
 

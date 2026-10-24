@@ -45,6 +45,9 @@ class Collection(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", index=True)
     name: str
     media_type: MediaType = Field(index=True)
+    # Set on a sub-collection: one built from a subset of another collection's
+    # titles, whose order can later be merged back into that parent.
+    parent_id: Optional[int] = Field(default=None, foreign_key="collection.id", index=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 

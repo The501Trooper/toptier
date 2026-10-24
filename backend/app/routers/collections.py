@@ -3,15 +3,18 @@ from sqlmodel import Session, select
 
 from app.collections_service import (
     create_collection,
+    create_sub_collection,
     delete_collection,
     get_owned_collection_or_404,
     list_collection_tags,
     list_collections_with_counts,
+    merge_into_parent,
     rename_collection,
+    reset_ratings,
 )
 from app.db import get_session
 from app.models import Collection, CollectionItem, User
-from app.schemas import CollectionCreate, CollectionRead, CollectionUpdate
+from app.schemas import CollectionCreate, CollectionRead, CollectionUpdate, SubCollectionCreate
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/collections", tags=["collections"])
@@ -24,6 +27,7 @@ def _to_read(collection: Collection, item_count: int) -> CollectionRead:
         media_type=collection.media_type,
         item_count=item_count,
         created_at=collection.created_at,
+        parent_id=collection.parent_id,
     )
 
 
@@ -98,3 +102,37 @@ def reset_not_experienced(
         session.add(row)
     session.commit()
     return {"reset": len(rows)}
+
+
+@router.post("/{collection_id}/sub-collections", response_model=CollectionRead, status_code=201)
+def create_sub(
+    collection_id: int,
+    data: SubCollectionCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Build a collection from some of this one's titles, without re-importing them."""
+    parent = get_owned_collection_or_404(session, user.id, collection_id)
+    child = create_sub_collection(session, parent, data.name, data.media_item_ids, data.fresh)
+    return _to_read(child, len(set(data.media_item_ids)))
+
+
+@router.post("/{collection_id}/ratings/reset")
+def reset_collection_ratings(
+    collection_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    collection = get_owned_collection_or_404(session, user.id, collection_id)
+    return {"reset": reset_ratings(session, collection)}
+
+
+@router.post("/{collection_id}/merge")
+def merge(
+    collection_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Carry a sub-collection's order back into the collection it came from."""
+    collection = get_owned_collection_or_404(session, user.id, collection_id)
+    return {"moved": merge_into_parent(session, collection)}

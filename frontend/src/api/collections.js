@@ -23,3 +23,15 @@ export function tags(id) {
 export function resetNotExperienced(id) {
   return post(`/collections/${id}/not-experienced/reset`)
 }
+
+export function createSub(parentId, name, mediaItemIds, fresh) {
+  return post(`/collections/${parentId}/sub-collections`, { name, media_item_ids: mediaItemIds, fresh })
+}
+
+export function resetRatings(id) {
+  return post(`/collections/${id}/ratings/reset`)
+}
+
+export function mergeIntoParent(id) {
+  return post(`/collections/${id}/merge`)
+}

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models import MediaSource, MediaType
 
@@ -52,6 +52,14 @@ class CollectionRead(BaseModel):
     media_type: MediaType
     item_count: int
     created_at: datetime
+    parent_id: int | None = None
+
+
+class SubCollectionCreate(BaseModel):
+    name: str
+    media_item_ids: list[int] = Field(min_length=1)
+    # Start every rating over instead of carrying the parent's across.
+    fresh: bool = False
 
 
 class PlexConnectionCreate(BaseModel):

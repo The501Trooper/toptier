@@ -1,7 +1,11 @@
 from sqlalchemy import create_engine, inspect, text
 from sqlmodel import Session, SQLModel, select
 
-from app.legacy_migration import migrate_active_session_schema, migrate_legacy_user_media_stats
+from app.legacy_migration import (
+    migrate_active_session_schema,
+    migrate_collection_parent,
+    migrate_legacy_user_media_stats,
+)
 from app.models import Collection, CollectionItem, MediaItem, MediaSource, MediaType, User
 
 
@@ -99,3 +103,24 @@ def test_migrate_active_session_schema_is_a_noop_when_no_table(tmp_path):
     db_path = tmp_path / "empty.db"
     engine = create_engine(f"sqlite:///{db_path}")
     migrate_active_session_schema(engine)  # must not raise
+
+
+def test_migrate_collection_parent_adds_the_column_and_keeps_rows(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'pre_sub.db'}")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE collection (id INTEGER PRIMARY KEY, user_id INTEGER, name VARCHAR, "
+                "media_type VARCHAR, created_at DATETIME)"
+            )
+        )
+        conn.execute(text("INSERT INTO collection VALUES (1, 1, 'Movies', 'movie', '2026-01-01')"))
+
+    migrate_collection_parent(engine)
+    # Running again on the next startup must be a no-op.
+    migrate_collection_parent(engine)
+
+    columns = {col["name"] for col in inspect(engine).get_columns("collection")}
+    assert "parent_id" in columns
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT name, parent_id FROM collection")).all() == [("Movies", None)]

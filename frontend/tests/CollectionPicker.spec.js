@@ -37,4 +37,13 @@ describe('CollectionPicker', () => {
     const wrapper = mount(CollectionPicker, { props: { showMediaType: true } })
     expect(wrapper.findAll('option')[0].text()).toBe('Movies (movie)')
   })
+
+  it("prefixes a sub-collection with its parent's name and lists it beneath the parent", () => {
+    store.items = [
+      { id: 3, name: 'Marvel', media_type: 'movie', item_count: 2, parent_id: 1 },
+      ...store.items,
+    ]
+    const wrapper = mount(CollectionPicker)
+    expect(wrapper.findAll('option').map((o) => o.text())).toEqual(['Movies', 'Movies › Marvel', 'Games'])
+  })
 })
