@@ -13,13 +13,20 @@ from app.security import get_current_user
 router = APIRouter(prefix="/api/search", tags=["search"])
 
 
-def _titles_in_collection(session: Session, collection_id: int) -> set[str]:
+def _titles_in_collection(session: Session, collection_id: int) -> set[tuple[str, int | None]]:
     rows = session.exec(
-        select(MediaItem.title)
+        select(MediaItem.title, MediaItem.year)
         .where(CollectionItem.collection_id == collection_id)
         .where(CollectionItem.media_item_id == MediaItem.id)
     ).all()
-    return {title.casefold() for title in rows}
+    return {(title.casefold(), year) for title, year in rows}
+
+
+def _already_in(existing: set[tuple[str, int | None]], title: str, year: int | None) -> bool:
+    # A held title without a year can't be told apart from any same-named
+    # result, so it still counts as present.
+    key = title.casefold()
+    return (key, year) in existing or (key, None) in existing
 
 
 @router.get("", response_model=list[SearchResultRead])
@@ -60,7 +67,7 @@ def search(
             poster_url=r["poster_url"],
             tags=r["tags"],
             media_type=media_type,
-            already_in_collection=r["title"].casefold() in existing,
+            already_in_collection=_already_in(existing, r["title"], r["year"]),
         )
         for r in results
     ]

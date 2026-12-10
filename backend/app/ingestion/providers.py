@@ -1,5 +1,7 @@
 import httpx
 
+from app.ingestion.mappers import parse_year
+
 
 def _safe_get(client: httpx.Client, url: str, params: dict, headers: dict | None = None) -> dict | None:
     try:
@@ -19,6 +21,7 @@ def lookup_tmdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
     return {
         "poster_url": f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else None,
         "summary": result.get("overview"),
+        "year": parse_year(result.get("release_date")),
     }
 
 
@@ -29,6 +32,7 @@ def lookup_omdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
     return {
         "poster_url": data.get("Poster") if data.get("Poster") not in (None, "N/A") else None,
         "summary": data.get("Plot") if data.get("Plot") not in (None, "N/A") else None,
+        "year": parse_year(data.get("Year")),
     }
 
 
@@ -38,7 +42,7 @@ def lookup_tvdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
     if not data or not data.get("data"):
         return None
     result = data["data"][0]
-    return {"poster_url": result.get("image_url"), "summary": result.get("overview")}
+    return {"poster_url": result.get("image_url"), "summary": result.get("overview"), "year": parse_year(result.get("year"))}
 
 
 def lookup_rawg(client: httpx.Client, api_key: str, title: str) -> dict | None:
@@ -57,7 +61,7 @@ def lookup_rawg(client: httpx.Client, api_key: str, title: str) -> dict | None:
         if detail:
             summary = detail.get("description_raw") or None
 
-    return {"poster_url": result.get("background_image"), "summary": summary}
+    return {"poster_url": result.get("background_image"), "summary": summary, "year": parse_year(result.get("released"))}
 
 
 def lookup_steamgriddb(client: httpx.Client, api_key: str, title: str) -> dict | None:
@@ -76,8 +80,10 @@ def lookup_openlibrary(client: httpx.Client, api_key: str | None, title: str) ->
     data = _safe_get(client, "https://openlibrary.org/search.json", {"title": title, "limit": 1})
     if not data or not data.get("docs"):
         return None
-    cover_id = data["docs"][0].get("cover_i")
+    doc = data["docs"][0]
+    cover_id = doc.get("cover_i")
     return {
         "poster_url": f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else None,
         "summary": None,
+        "year": parse_year(doc.get("first_publish_year")),
     }

@@ -39,3 +39,28 @@ def test_upsert_distinguishes_by_source(session):
     plex_item = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex"})
     manual_item = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "manual"})
     assert plex_item.id != manual_item.id
+
+
+def test_upsert_keeps_same_named_titles_from_different_years_apart(session):
+    old = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex", "year": 1984})
+    new = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex", "year": 2021})
+    again = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex", "year": 1984})
+
+    assert old.id != new.id
+    assert again.id == old.id
+
+
+def test_reimport_with_years_splits_a_merged_double(session):
+    """Saved before years existed, both Dunes collapsed into one entry. The
+    first to come back with a year claims it (keeping its rankings) and the
+    other gets its own."""
+    merged = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex"})
+    assert merged.year is None
+
+    first = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex", "year": 1984})
+    second = upsert_media_item(session, {"title": "Dune", "media_type": "movie", "source": "plex", "year": 2021})
+
+    assert first.id == merged.id
+    assert first.year == 1984
+    assert second.id != merged.id
+    assert second.year == 2021

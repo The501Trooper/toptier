@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 
 import { usePosterFallback } from '../composables/usePosterFallback'
+import { titleWithYear } from '../composables/titleWithYear'
 import UiButton from '../ui/UiButton.vue'
 
 const props = defineProps({
@@ -45,7 +46,7 @@ watch(
     <img
       v-if="showPoster(item.poster_url)"
       :src="item.poster_url"
-      :alt="item.title"
+      :alt="titleWithYear(item)"
       class="poster"
       @error="markFailed(item.poster_url)"
     />
@@ -54,7 +55,9 @@ watch(
     <div class="metadata">
       <div class="text-block">
         <div class="title-row">
-          <h3>{{ item.title }}</h3>
+          <h3>
+            {{ item.title }}<span v-if="item.year" class="year">{{ item.year }}</span>
+          </h3>
           <span class="type-chip">{{ item.media_type }}</span>
         </div>
         <div v-if="item.tags?.length" class="tags">
@@ -185,6 +188,12 @@ watch(
   font-size: 19px;
   letter-spacing: -0.3px;
   color: var(--text-primary);
+}
+
+.title-row h3 .year {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .type-chip {

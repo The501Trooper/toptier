@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from app.models import ActiveSession, Collection, CollectionItem, MediaItem, MediaType
+from app.posters import remove_for_item
 
 
 def create_collection(session: Session, user_id: int, name: str, media_type: MediaType) -> Collection:
@@ -63,6 +64,7 @@ def delete_collection(session: Session, session_collection: Collection) -> None:
             media_item = session.get(MediaItem, media_item_id)
             if media_item is not None:
                 session.delete(media_item)
+                remove_for_item(media_item_id)
 
     # Sub-collections hold their own copies of every rating, so they survive
     # their parent; they just have nowhere left to merge into.
@@ -144,6 +146,7 @@ def create_sub_collection(
         if not fresh:
             copy.elo_rating = source.elo_rating
             copy.match_count = source.match_count
+            copy.manual_rating = source.manual_rating
         session.add(copy)
 
     session.commit()
@@ -157,6 +160,7 @@ def reset_ratings(session: Session, collection: Collection) -> int:
     for row in rows:
         row.elo_rating = 1500.0
         row.match_count = 0
+        row.manual_rating = None
         session.add(row)
     _clear_active_sessions(session, collection.id, keep_pair=False)
     session.commit()
@@ -202,22 +206,24 @@ def merge_into_parent(session: Session, child: Collection) -> int:
             for row in _items_by_media_id(session, child.id).values()
             if not row.not_experienced and row.media_item_id in parent_items
         ),
-        key=lambda row: row.elo_rating,
+        key=lambda row: row.effective_rating,
         reverse=True,
     )
     targets = [parent_items[row.media_item_id] for row in ordered]
 
-    slots = iter(sorted((t.elo_rating for t in targets if not t.not_experienced), reverse=True))
+    slots = iter(sorted((t.effective_rating for t in targets if not t.not_experienced), reverse=True))
     new_ratings = _fill_unslotted(
         [None if t.not_experienced else next(slots) for t in targets],
-        [row.elo_rating for row in ordered],
+        [row.effective_rating for row in ordered],
     )
 
     moved = 0
     for target, rating in zip(targets, new_ratings):
-        if target.elo_rating == rating and not target.not_experienced:
+        if target.effective_rating == rating and not target.not_experienced:
             continue
+        # The sub-collection's order replaces any hand-placement here.
         target.elo_rating = rating
+        target.manual_rating = None
         target.not_experienced = False
         target.match_count = min(target.match_count, UNSETTLED_MATCH_COUNT_CAP)
         session.add(target)

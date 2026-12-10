@@ -14,6 +14,7 @@ describe('App', () => {
       { path: '/leaderboard', name: 'leaderboard', component: { template: '<div>Leaderboard</div>' } },
       { path: '/import', name: 'import', component: { template: '<div>Import</div>' } },
       { path: '/collections', name: 'collections', component: { template: '<div>Collections</div>' } },
+      { path: '/settings', name: 'settings', component: { template: '<div>Settings</div>' } },
     ]
     const router = createRouter({ history: createWebHashHistory(), routes })
     const wrapper = mount(App, {

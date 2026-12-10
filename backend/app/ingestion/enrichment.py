@@ -24,11 +24,11 @@ def _media_type_str(item: MediaItem) -> str:
 def _gather_metadata(media_type: str, title: str) -> dict:
     settings = get_settings()
     chain = PROVIDER_CHAINS.get(media_type, [])
-    found = {"poster_url": None, "summary": None}
+    found = {"poster_url": None, "summary": None, "year": None}
 
     with httpx.Client() as client:
         for key_name, lookup_fn in chain:
-            if found["poster_url"] and found["summary"]:
+            if found["poster_url"] and found["summary"] and found["year"]:
                 break
             api_key = getattr(settings, key_name) if key_name else None
             if key_name and not api_key:
@@ -40,6 +40,8 @@ def _gather_metadata(media_type: str, title: str) -> dict:
                 found["poster_url"] = result["poster_url"]
             if not found["summary"] and result.get("summary"):
                 found["summary"] = result["summary"]
+            if not found["year"] and result.get("year"):
+                found["year"] = result["year"]
 
     return found
 
@@ -49,6 +51,10 @@ def _apply_metadata(session: Session, item: MediaItem, found: dict) -> MediaItem
         item.poster_url = found["poster_url"]
     if not item.summary and found.get("summary"):
         item.summary = found["summary"]
+    # A lookup is by title alone, so its year is a guess that a source which
+    # knew the exact title (Plex, a search result) must never be overruled by.
+    if item.year is None and found.get("year"):
+        item.year = found["year"]
     session.add(item)
     session.commit()
     session.refresh(item)

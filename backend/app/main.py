@@ -6,7 +6,10 @@ from app.db import create_db_and_tables, engine
 from app.legacy_migration import (
     migrate_active_session_last_result,
     migrate_active_session_schema,
+    migrate_collection_item_manual_rating,
     migrate_collection_parent,
+    migrate_media_item_year,
+    migrate_strip_plex_tokens,
     migrate_legacy_user_media_stats,
 )
 from app.routers import (
@@ -16,6 +19,7 @@ from app.routers import (
     export,
     ingest,
     integrations,
+    maintenance,
     leaderboard,
     matchup,
     media,
@@ -43,6 +47,7 @@ app.include_router(ingest.router)
 app.include_router(integrations.router)
 app.include_router(collections.router)
 app.include_router(search.router)
+app.include_router(maintenance.router)
 
 
 @app.on_event("startup")
@@ -53,6 +58,9 @@ def on_startup() -> None:
     create_db_and_tables()
     migrate_active_session_last_result(engine)
     migrate_collection_parent(engine)
+    migrate_collection_item_manual_rating(engine)
+    migrate_media_item_year(engine)
+    migrate_strip_plex_tokens(engine)
     migrate_legacy_user_media_stats(engine)
 
 

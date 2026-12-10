@@ -32,10 +32,13 @@ def fetch_section_items(client: httpx.Client, server_url: str, token: str, secti
     resp.raise_for_status()
     items = resp.json().get("MediaContainer", {}).get("Metadata", [])
 
+    # The token is deliberately left out: a poster URL is stored, backed up
+    # and was once sent to the browser. The poster cache adds it when it
+    # fetches from this server.
     resolved = []
     for item in items:
         item = dict(item)
         thumb = item.get("thumb")
-        item["thumb"] = f"{server_url}{thumb}?X-Plex-Token={token}" if thumb else None
+        item["thumb"] = f"{server_url}{thumb}" if thumb else None
         resolved.append(item)
     return resolved

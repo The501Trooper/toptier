@@ -7,6 +7,7 @@ import * as searchApi from '../api/search'
 import * as steamApi from '../api/steam'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import { useCollectionsStore } from '../stores/collections'
+import { titleWithYear } from '../composables/titleWithYear'
 import UiButton from '../ui/UiButton.vue'
 import UiCard from '../ui/UiCard.vue'
 import UiInput from '../ui/UiInput.vue'
@@ -66,7 +67,7 @@ async function runSearch() {
 }
 
 function isAdded(result) {
-  return result.already_in_collection || addedTitles.value.has(result.title)
+  return result.already_in_collection || addedTitles.value.has(titleWithYear(result))
 }
 
 async function addResult(result) {
@@ -74,13 +75,14 @@ async function addResult(result) {
   try {
     await post('/media', {
       title: result.title,
+      year: result.year ?? null,
       media_type: result.media_type,
       collection_id: collections.selectedId,
       tags: result.tags || [],
       poster_url: result.poster_url || null,
       summary: result.summary || null,
     })
-    addedTitles.value = new Set([...addedTitles.value, result.title])
+    addedTitles.value = new Set([...addedTitles.value, titleWithYear(result)])
   } catch (err) {
     searchStatus.value = err.body?.detail || `Could not add "${result.title}".`
   }
@@ -98,6 +100,7 @@ const steamProfile = ref('')
 const steamForm = ref({ profile: '', api_key: '' })
 const steamMinPlaytime = ref(0)
 const steamEnrich = ref(false)
+const steamSkipUnplayed = ref(false)
 const steamStatus = ref('')
 const steamBusy = ref(false)
 
@@ -146,6 +149,7 @@ async function importSteamLibrary() {
       collections.selectedId,
       Number(steamMinPlaytime.value) || 0,
       steamEnrich.value,
+      steamSkipUnplayed.value,
     )
     steamStatus.value = `Imported ${items.length} games from Steam.`
   } catch (err) {
@@ -160,6 +164,7 @@ const plexServerUrl = ref('')
 const plexForm = ref({ server_url: '', token: '' })
 const plexSections = ref([])
 const plexSelectedKeys = ref([])
+const plexSkipUnwatched = ref(false)
 const plexStatus = ref('')
 const plexBusy = ref(false)
 
@@ -218,12 +223,51 @@ async function importPlexSections() {
   plexBusy.value = true
   plexStatus.value = 'Importing from Plex...'
   try {
-    const items = await plexApi.importSections(plexSelectedKeys.value, collections.selectedId)
+    const items = await plexApi.importSections(
+      plexSelectedKeys.value,
+      collections.selectedId,
+      plexSkipUnwatched.value,
+    )
     plexStatus.value = `Imported ${items.length} items from Plex.`
   } catch (err) {
     plexStatus.value = err.body?.detail || 'Failed to import from Plex.'
   } finally {
     plexBusy.value = false
+  }
+}
+
+// Reports what came back; titles are listed only while the list stays short
+// enough to read in a status line.
+function describeSync(unskipped, verb) {
+  if (unskipped.length === 0) return `Nothing new ${verb} since the last sync.`
+  const names = unskipped.length <= 5 ? `: ${unskipped.join(', ')}` : ''
+  const count = unskipped.length === 1 ? '1 title' : `${unskipped.length} titles`
+  return `${count} ${verb} since, now back in the rankings${names}.`
+}
+
+async function syncPlexWatched() {
+  plexBusy.value = true
+  plexStatus.value = 'Checking what you have watched on Plex...'
+  try {
+    const { unskipped } = await plexApi.syncWatched()
+    plexStatus.value = describeSync(unskipped, 'watched')
+  } catch (err) {
+    plexStatus.value = err.body?.detail || 'Failed to sync from Plex.'
+  } finally {
+    plexBusy.value = false
+  }
+}
+
+async function syncSteamPlayed() {
+  steamBusy.value = true
+  steamStatus.value = 'Checking what you have played on Steam...'
+  try {
+    const { unskipped } = await steamApi.syncPlayed()
+    steamStatus.value = describeSync(unskipped, 'played')
+  } catch (err) {
+    steamStatus.value = err.body?.detail || 'Failed to sync from Steam.'
+  } finally {
+    steamBusy.value = false
   }
 }
 
@@ -297,6 +341,7 @@ async function addManually(event) {
       media_type: libraryType.value,
       collection_id: collections.selectedId,
       tags,
+      year: Number(field(form, 'year').value) || null,
       poster_url: field(form, 'poster_url').value || null,
       summary: field(form, 'summary').value || null,
     })
@@ -379,11 +424,22 @@ async function addManually(event) {
           </label>
         </div>
         <p v-else class="status">No movie/show libraries found on this server.</p>
+        <label class="status-option">
+          <input v-model="plexSkipUnwatched" type="checkbox" class="plex-skip-unwatched" />
+          Skip titles I haven't watched (a show counts once any episode is watched)
+        </label>
         <div class="plex-actions">
           <UiButton variant="primary" class="plex-import-button" :disabled="plexBusy || !plexSelectedKeys.length" @click="importPlexSections">
             Import selected
           </UiButton>
           <UiButton variant="ghost" :disabled="plexBusy" @click="disconnectPlex">Disconnect</UiButton>
+        </div>
+        <div class="sync-row">
+          <UiButton class="plex-sync-button" :disabled="plexBusy" @click="syncPlexWatched">Sync watched</UiButton>
+          <span class="sync-hint">
+            Brings back skipped movies and shows you've since watched on Plex, in all your collections. Never skips
+            anything.
+          </span>
         </div>
       </div>
 
@@ -416,6 +472,10 @@ async function addManually(event) {
           <input v-model="steamEnrich" type="checkbox" />
           Also fetch summaries (slower — one lookup per game)
         </label>
+        <label class="status-option">
+          <input v-model="steamSkipUnplayed" type="checkbox" class="steam-skip-unplayed" />
+          Skip games I haven't played
+        </label>
         <div class="steam-actions">
           <UiButton
             variant="primary"
@@ -426,6 +486,12 @@ async function addManually(event) {
             Import library
           </UiButton>
           <UiButton variant="ghost" :disabled="steamBusy" @click="disconnectSteam">Disconnect</UiButton>
+        </div>
+        <div class="sync-row">
+          <UiButton class="steam-sync-button" :disabled="steamBusy" @click="syncSteamPlayed">Sync played</UiButton>
+          <span class="sync-hint">
+            Brings back skipped games you've since played on Steam, in all your collections. Never skips anything.
+          </span>
         </div>
       </div>
 
@@ -450,6 +516,7 @@ async function addManually(event) {
       <form @submit.prevent="addManually">
         <input name="title" type="text" placeholder="Title" required />
         <input name="tags" type="text" placeholder="Tags (comma-separated)" />
+        <input name="year" type="number" min="1800" max="2200" placeholder="Year (optional)" />
         <input name="poster_url" type="text" placeholder="Poster URL (optional)" />
         <input name="summary" type="text" placeholder="Summary (optional)" />
         <UiButton type="submit" variant="primary">Add</UiButton>
@@ -576,6 +643,26 @@ async function addManually(event) {
 
 .steam-option.checkbox {
   gap: 6px;
+}
+
+.status-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sync-hint {
+  font-size: 12px;
+  color: var(--text-faint);
 }
 
 .steam-actions {

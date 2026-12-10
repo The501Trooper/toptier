@@ -23,11 +23,20 @@ The app is available at `http://localhost:<TOPTIER_PORT>` (default 8080).
 
 ## Backups
 
-The Collections page downloads a per-user backup: a JSON file holding every
+The Settings page downloads a per-user backup: a JSON file holding every
 collection, sub-collection and rating, with each title's metadata so it
 restores onto a fresh install. Restoring adds the backup's collections next to
 the existing ones and never overwrites anything. Integration connections
 (Plex, Steam) are left out, since they hold access tokens.
+
+## Poster cache
+
+Posters are downloaded the first time they're shown and kept in
+`POSTER_CACHE_DIR` (`/data/posters` in Docker, on the same volume as the
+database). The browser only ever loads them from the app, so a Plex token
+never reaches the page. The Settings page shows the cache's size and can
+remove unused posters or clear it entirely; anything removed is fetched again
+on demand.
 
 ## Local development (without Docker)
 

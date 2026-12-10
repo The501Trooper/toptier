@@ -9,6 +9,7 @@ const routes = [
   { path: '/leaderboard', name: 'leaderboard', component: () => import('../views/LeaderboardView.vue') },
   { path: '/import', name: 'import', component: () => import('../views/ImportView.vue') },
   { path: '/collections', name: 'collections', component: () => import('../views/CollectionsView.vue') },
+  { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
 ]
 
 const router = createRouter({

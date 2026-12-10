@@ -157,3 +157,20 @@ def test_restore_survives_a_parent_listed_after_its_child(auth_client):
 def test_backup_requires_auth(client):
     assert client.get("/api/backup").status_code == 401
     assert _restore(client, {"format": "mediaranker-backup", "version": 1, "collections": []}).status_code == 401
+
+
+def test_backup_round_trips_years_and_keeps_doubles_apart(auth_client, client, session):
+    movies = auth_client.post("/api/collections", json={"name": "Movies", "media_type": "movie"}).json()["id"]
+    for year in (1984, 2021):
+        auth_client.post(
+            "/api/media",
+            json={"title": "Dune", "media_type": "movie", "year": year, "collection_id": movies, "tags": []},
+        )
+    backup = auth_client.get("/api/backup").json()
+    _login_as_other(client)
+
+    _restore(client, backup)
+
+    restored = client.get("/api/collections").json()[0]["id"]
+    board = client.get(f"/api/leaderboard?collection_id={restored}").json()
+    assert sorted(e["year"] for e in board["ranked"]) == [1984, 2021]

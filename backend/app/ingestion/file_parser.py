@@ -1,6 +1,12 @@
 import json
+import re
 
 import yaml
+
+from app.ingestion.mappers import parse_year
+
+# A trailing "(1999)" on a plain-text line is the year, not part of the title.
+_TRAILING_YEAR = re.compile(r"^(.*?)\s*\((\d{4})\)$")
 
 
 def _validate_rows(rows: list) -> tuple[list[dict], list[dict]]:
@@ -14,6 +20,7 @@ def _validate_rows(rows: list) -> tuple[list[dict], list[dict]]:
             "title": row["title"],
             "media_type": row["media_type"],
             "tags": row.get("tags", []),
+            "year": parse_year(row.get("year")),
         })
     return valid, errors
 
@@ -51,11 +58,14 @@ def parse_txt_list(raw: bytes, default_media_type: str | None) -> tuple[list[dic
         if not line:
             continue
         parts = [p.strip() for p in line.split("::")]
-        title = parts[0]
+        title, year = parts[0], None
+        match = _TRAILING_YEAR.match(title)
+        if match:
+            title, year = match.group(1), int(match.group(2))
         media_type = parts[1] if len(parts) > 1 and parts[1] else default_media_type
         tags = [t.strip() for t in parts[2].split(",")] if len(parts) > 2 and parts[2] else []
         if not media_type:
             errors.append({"line": idx, "reason": "No media_type given and no default_media_type provided"})
             continue
-        valid.append({"title": title, "media_type": media_type, "tags": tags})
+        valid.append({"title": title, "media_type": media_type, "tags": tags, "year": year})
     return valid, errors

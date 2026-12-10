@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from sqlmodel import Session, select
 
 from app.collection_items import get_or_create_collection_item
 from app.collections_service import get_owned_collection_or_404
 from app.db import get_session
-from app.models import MediaItem, MediaSource, MediaType, User
+from app import posters
+from app.models import MediaItem, MediaSource, MediaType, PlexConnection, User
 from app.schemas import MediaItemCreate, MediaItemRead, MediaStatsRead, MediaStatsUpdate
 from app.security import get_current_user
 
@@ -24,6 +26,7 @@ def create_media_item(
     item = MediaItem(
         title=data.title,
         media_type=data.media_type,
+        year=data.year,
         tags=data.tags,
         poster_url=data.poster_url,
         summary=data.summary,
@@ -83,3 +86,36 @@ def update_media_stats(
     session.commit()
     session.refresh(stats)
     return stats
+
+
+# Each version of a poster has its own URL (see posters.public_poster_url),
+# so a served copy never goes stale and may be kept indefinitely.
+POSTER_CACHE_CONTROL = "private, max-age=31536000, immutable"
+
+
+@router.get("/{item_id}/poster")
+def get_poster(
+    item_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(MediaItem, item_id)
+    if item is None or not item.poster_url:
+        raise HTTPException(status_code=404, detail="No poster")
+
+    cached = posters.find_cached(item.id, item.poster_url)
+    if cached is None:
+        plex = session.exec(select(PlexConnection).where(PlexConnection.user_id == user.id)).first()
+        try:
+            body, media_type = posters.fetch_poster(
+                item.poster_url,
+                plex_server_url=plex.server_url if plex else None,
+                plex_token=plex.token if plex else None,
+            )
+        except posters.PosterUnavailableError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        cached = posters.store(item.id, item.poster_url, body, media_type)
+
+    return FileResponse(
+        cached, media_type=posters.media_type_for(cached), headers={"Cache-Control": POSTER_CACHE_CONTROL}
+    )

@@ -1,5 +1,6 @@
 <script setup>
 import { usePosterFallback } from '../composables/usePosterFallback'
+import { titleWithYear } from '../composables/titleWithYear'
 import UiButton from '../ui/UiButton.vue'
 
 defineProps({
@@ -20,17 +21,17 @@ const { showPoster, markFailed } = usePosterFallback()
       <img
         v-if="showPoster(entry.poster_url)"
         :src="entry.poster_url"
-        :alt="entry.title"
+        :alt="titleWithYear(entry)"
         @error="markFailed(entry.poster_url)"
       />
-      <div v-else class="skipped-poster-placeholder">{{ entry.title }}</div>
+      <div v-else class="skipped-poster-placeholder">{{ titleWithYear(entry) }}</div>
     </div>
-    <span class="skipped-tile-title" :title="entry.title">{{ entry.title }}</span>
+    <span class="skipped-tile-title" :title="titleWithYear(entry)">{{ titleWithYear(entry) }}</span>
     <UiButton
       variant="secondary"
       size="sm"
       class="put-back"
-      :aria-label="`Put back ${entry.title}`"
+      :aria-label="`Put back ${titleWithYear(entry)}`"
       @click="$emit('put-back', entry.id)"
     >
       Put back

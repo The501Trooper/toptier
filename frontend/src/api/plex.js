@@ -16,6 +16,14 @@ export function getSections() {
   return get('/integrations/plex/sections')
 }
 
-export function importSections(sectionKeys, collectionId) {
-  return post('/ingest/plex', { section_keys: sectionKeys, collection_id: collectionId })
+export function importSections(sectionKeys, collectionId, skipUnwatched = false) {
+  return post('/ingest/plex', {
+    section_keys: sectionKeys,
+    collection_id: collectionId,
+    skip_unwatched: skipUnwatched,
+  })
+}
+
+export function syncWatched() {
+  return post('/ingest/plex/sync')
 }

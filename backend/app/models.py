@@ -32,6 +32,9 @@ class MediaItem(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(index=True)
     media_type: MediaType = Field(index=True)
+    # Release year. Part of a title's identity: remakes and same-named films
+    # ("Dune", 1984 and 2021) are otherwise indistinguishable.
+    year: Optional[int] = Field(default=None, index=True)
     poster_url: Optional[str] = None
     summary: Optional[str] = None
     source: MediaSource
@@ -60,6 +63,14 @@ class CollectionItem(SQLModel, table=True):
     elo_rating: float = Field(default=1500.0)
     match_count: int = Field(default=0)
     not_experienced: bool = Field(default=False)
+    # Set when the user has moved this title by hand. It decides the title's
+    # place and tier on the leaderboard; elo_rating keeps tracking matchups
+    # underneath, so the algorithm's view stays visible and can be restored.
+    manual_rating: Optional[float] = None
+
+    @property
+    def effective_rating(self) -> float:
+        return self.manual_rating if self.manual_rating is not None else self.elo_rating
 
 
 class PlexConnection(SQLModel, table=True):

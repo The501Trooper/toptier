@@ -7,6 +7,17 @@ from app.db import get_session
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def poster_cache_dir(tmp_path, monkeypatch):
+    """Keep cached posters out of the working directory."""
+    from app import posters
+
+    directory = tmp_path / "posters"
+    directory.mkdir()
+    monkeypatch.setattr(posters, "cache_dir", lambda: directory)
+    return directory
+
+
 @pytest.fixture(name="session")
 def session_fixture():
     engine = create_engine(

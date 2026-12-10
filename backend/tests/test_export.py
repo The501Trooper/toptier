@@ -14,7 +14,7 @@ def _entry(title, elo, tier, tags):
 def test_to_markdown_formats_table():
     board = LeaderboardRead(ranked=[_entry("Dune", 1850, "S", ["scifi"])], not_experienced=[])
     md = to_markdown(board)
-    assert "| 1 | Dune | movie | 1850 | S | scifi |" in md
+    assert "| 1 | Dune |  | movie | 1850 | S | scifi |" in md
 
 
 def test_to_json_only_includes_ranked():

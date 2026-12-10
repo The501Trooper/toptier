@@ -76,7 +76,7 @@ def test_fetch_section_items_resolves_relative_thumb_to_absolute_url():
             "title": "Inception",
             "type": "movie",
             "summary": "Dreams.",
-            "thumb": "https://plex.example:32400/library/metadata/1/thumb/1700000000?X-Plex-Token=tok",
+            "thumb": "https://plex.example:32400/library/metadata/1/thumb/1700000000",
             "Genre": [{"tag": "Sci-Fi"}],
         }
     ]

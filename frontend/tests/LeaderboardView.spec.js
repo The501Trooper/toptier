@@ -209,3 +209,164 @@ describe('LeaderboardView', () => {
     expect(wrapper.find('.reset-not-experienced').exists()).toBe(false)
   })
 })
+
+
+describe('LeaderboardView — moving titles by hand', () => {
+  const moved = {
+    ranked: [
+      { ...board.ranked[1], elo_rating: 2460, tier: 'S', moved: true, algorithm_rating: 2000 },
+      board.ranked[0],
+    ],
+    not_experienced: board.not_experienced,
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    global.fetch = vi.fn((url) => {
+      const target = String(url)
+      if (target.includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      if (target.includes('/leaderboard/move')) return Promise.resolve(jsonResponse(moved))
+      return Promise.resolve(jsonResponse(board))
+    })
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  async function listView() {
+    const wrapper = mountWithPinia()
+    await flushPromises()
+    await wrapper.findAll('.segmented-control button').find((b) => b.text() === 'List').trigger('click')
+    // jsdom has no layout: give row i the band from i*100 to i*100+80.
+    wrapper.findAll('.list-row').forEach((row, i) => {
+      row.element.getBoundingClientRect = () => ({ top: i * 100, height: 80, bottom: i * 100 + 80 })
+    })
+    return wrapper
+  }
+
+  const pointer = (type, clientY) => window.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }))
+
+  async function drag(wrapper, rowIndex, fromY, toY, target = '.list-row', pointerType = 'mouse') {
+    await wrapper.findAll(target)[rowIndex].trigger('pointerdown', { clientY: fromY, button: 0, pointerType })
+    pointer('pointermove', toY)
+    await wrapper.vm.$nextTick()
+  }
+
+  const moveCalls = () => global.fetch.mock.calls.filter(([url]) => String(url).includes('/leaderboard/move'))
+
+  it('drags a title to a new place and shows it there with its algorithm score', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 1, 140, 20)
+    expect(wrapper.findAll('.list-row')[1].classes()).toContain('dragging')
+    expect(wrapper.findAll('.list-row')[0].classes()).toContain('drop-before')
+
+    pointer('pointerup', 20)
+    await flushPromises()
+
+    expect(JSON.parse(moveCalls()[0][1].body)).toEqual({ collection_id: 1, tag: null, media_item_id: 2, position: 0 })
+    const top = wrapper.findAll('.list-row')[0]
+    expect(top.find('.title').text()).toContain('Arrival')
+    expect(top.find('.moved-icon').exists()).toBe(true)
+    expect(top.find('.elo').text()).toBe('2460')
+    expect(top.find('.algorithm').text()).toBe('(2000)')
+    expect(wrapper.find('.dragging').exists()).toBe(false)
+  })
+
+  it('marks the gap below the last row when dragging to the bottom', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 0, 20, 170)
+
+    expect(wrapper.findAll('.list-row')[1].classes()).toContain('drop-after')
+    pointer('pointerup', 170)
+    await flushPromises()
+    expect(JSON.parse(moveCalls()[0][1].body).position).toBe(1)
+  })
+
+  it('treats a press without movement as a click, not a drag', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 1, 140, 142)
+    pointer('pointerup', 142)
+    await flushPromises()
+
+    expect(moveCalls()).toHaveLength(0)
+  })
+
+  it('does nothing when dropped back where it started', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 0, 20, 60)
+    expect(wrapper.find('.drop-before').exists()).toBe(false)
+    expect(wrapper.find('.drop-after').exists()).toBe(false)
+    pointer('pointerup', 60)
+    await flushPromises()
+
+    expect(moveCalls()).toHaveLength(0)
+  })
+
+  it('cancels a drag on Escape', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 1, 140, 20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    pointer('pointerup', 20)
+    await flushPromises()
+
+    expect(moveCalls()).toHaveLength(0)
+  })
+
+  it('needs the handle to start a touch drag, so swiping still scrolls', async () => {
+    const wrapper = await listView()
+
+    await drag(wrapper, 1, 140, 20, '.list-row', 'touch')
+    pointer('pointerup', 20)
+    await flushPromises()
+    expect(moveCalls()).toHaveLength(0)
+
+    await drag(wrapper, 1, 140, 20, '.drag-handle', 'touch')
+    pointer('pointerup', 20)
+    await flushPromises()
+    expect(moveCalls()).toHaveLength(1)
+  })
+
+  it('moves one place with the arrow keys on the handle', async () => {
+    const wrapper = await listView()
+
+    await wrapper.findAll('.drag-handle')[1].trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
+
+    expect(JSON.parse(moveCalls()[0][1].body).position).toBe(0)
+  })
+
+  it('offers Reset only on moved titles, and it undoes the move', async () => {
+    const wrapper = await listView()
+    expect(wrapper.find('.unpin').exists()).toBe(false)
+
+    await drag(wrapper, 1, 140, 20)
+    pointer('pointerup', 20)
+    await flushPromises()
+
+    const resets = wrapper.findAll('.unpin')
+    expect(resets).toHaveLength(1)
+    expect(resets[0].text()).toBe('Reset')
+
+    await resets[0].trigger('click')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/leaderboard/unpin'))
+    expect(JSON.parse(call[1].body)).toEqual({ collection_id: 1, tag: null, media_item_id: 2 })
+    expect(wrapper.find('.moved-icon').exists()).toBe(false)
+    expect(wrapper.find('.unpin').exists()).toBe(false)
+  })
+
+  it('marks moved titles in the tier view too', async () => {
+    global.fetch = vi.fn((url) =>
+      Promise.resolve(jsonResponse(String(url).includes('/collections') ? collectionsList : moved)),
+    )
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    expect(wrapper.findAll('.moved-badge')).toHaveLength(1)
+  })
+})

@@ -2,8 +2,11 @@ from sqlalchemy import create_engine, inspect, text
 from sqlmodel import Session, SQLModel, select
 
 from app.legacy_migration import (
+    migrate_collection_item_manual_rating,
     migrate_active_session_schema,
     migrate_collection_parent,
+    migrate_media_item_year,
+    migrate_strip_plex_tokens,
     migrate_legacy_user_media_stats,
 )
 from app.models import Collection, CollectionItem, MediaItem, MediaSource, MediaType, User
@@ -124,3 +127,43 @@ def test_migrate_collection_parent_adds_the_column_and_keeps_rows(tmp_path):
     assert "parent_id" in columns
     with engine.begin() as conn:
         assert conn.execute(text("SELECT name, parent_id FROM collection")).all() == [("Movies", None)]
+
+
+def test_migrate_media_item_year_adds_the_column(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'pre_year.db'}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE mediaitem (id INTEGER PRIMARY KEY, title VARCHAR)"))
+        conn.execute(text("INSERT INTO mediaitem VALUES (1, 'Dune')"))
+
+    migrate_media_item_year(engine)
+    migrate_media_item_year(engine)
+
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT title, year FROM mediaitem")).all() == [("Dune", None)]
+
+
+def test_migrate_strip_plex_tokens_removes_saved_tokens(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'tokens.db'}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE mediaitem (id INTEGER PRIMARY KEY, poster_url VARCHAR)"))
+        conn.execute(text("INSERT INTO mediaitem VALUES (1, 'http://plex:32400/thumb/1?X-Plex-Token=secret')"))
+        conn.execute(text("INSERT INTO mediaitem VALUES (2, 'https://image.tmdb.org/t/p/w500/a.jpg')"))
+
+    migrate_strip_plex_tokens(engine)
+
+    with engine.begin() as conn:
+        rows = conn.execute(text("SELECT poster_url FROM mediaitem ORDER BY id")).scalars().all()
+    assert rows == ["http://plex:32400/thumb/1", "https://image.tmdb.org/t/p/w500/a.jpg"]
+
+
+def test_migrate_collection_item_manual_rating_adds_the_column(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'pre_manual.db'}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE collectionitem (id INTEGER PRIMARY KEY, elo_rating FLOAT)"))
+        conn.execute(text("INSERT INTO collectionitem VALUES (1, 1500)"))
+
+    migrate_collection_item_manual_rating(engine)
+    migrate_collection_item_manual_rating(engine)
+
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT elo_rating, manual_rating FROM collectionitem")).all() == [(1500, None)]

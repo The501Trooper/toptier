@@ -1,5 +1,7 @@
 <script setup>
 import { usePosterFallback } from '../composables/usePosterFallback'
+import { titleWithYear } from '../composables/titleWithYear'
+import MovedIcon from './MovedIcon.vue'
 
 const TIER_FLOORS = { S: '2400+', A: '2100+', B: '1800+', C: '<1800' }
 
@@ -25,10 +27,13 @@ const { showPoster, markFailed } = usePosterFallback()
         <img
           v-if="showPoster(entry.poster_url)"
           :src="entry.poster_url"
-          :alt="entry.title"
+          :alt="titleWithYear(entry)"
           @error="markFailed(entry.poster_url)"
         />
-        <div v-else class="poster-thumb-placeholder">{{ entry.title }}</div>
+        <div v-else class="poster-thumb-placeholder">{{ titleWithYear(entry) }}</div>
+        <span v-if="entry.moved" class="moved-badge">
+          <MovedIcon :algorithm-rating="entry.algorithm_rating" />
+        </span>
       </div>
     </div>
   </div>
@@ -125,6 +130,19 @@ const { showPoster, markFailed } = usePosterFallback()
   font-size: 10px;
   color: var(--text-faint);
   padding: 4px;
+}
+
+.moved-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-page);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .rank-badge {

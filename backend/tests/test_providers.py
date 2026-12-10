@@ -18,7 +18,7 @@ def test_lookup_tmdb_returns_poster_and_summary():
     )
     with Client() as client:
         result = lookup_tmdb(client, "fake-key", "Inception")
-    assert result == {"poster_url": "https://image.tmdb.org/t/p/w500/abc.jpg", "summary": "A movie."}
+    assert result == {"poster_url": "https://image.tmdb.org/t/p/w500/abc.jpg", "summary": "A movie.", "year": None}
 
 
 @respx.mock
@@ -54,7 +54,7 @@ def test_lookup_rawg_fetches_the_detail_endpoint_for_the_description():
     )
     with Client() as client:
         result = lookup_rawg(client, "fake-key", "Portal 2")
-    assert result == {"poster_url": "http://x/game.jpg", "summary": "A game."}
+    assert result == {"poster_url": "http://x/game.jpg", "summary": "A game.", "year": None}
 
 
 @respx.mock
@@ -68,7 +68,7 @@ def test_lookup_rawg_still_returns_the_poster_when_the_detail_call_fails():
     respx.get("https://api.rawg.io/api/games/4200").mock(return_value=Response(503))
     with Client() as client:
         result = lookup_rawg(client, "fake-key", "Portal 2")
-    assert result == {"poster_url": "http://x/game.jpg", "summary": None}
+    assert result == {"poster_url": "http://x/game.jpg", "summary": None, "year": None}
 
 
 @respx.mock
@@ -78,7 +78,7 @@ def test_lookup_rawg_skips_the_detail_call_when_the_result_has_no_id():
     )
     with Client() as client:
         result = lookup_rawg(client, "fake-key", "Portal 2")
-    assert result == {"poster_url": "http://x/game.jpg", "summary": None}
+    assert result == {"poster_url": "http://x/game.jpg", "summary": None, "year": None}
     assert route.call_count == 1
 
 
@@ -87,7 +87,7 @@ def test_lookup_openlibrary_returns_poster_only():
     respx.get("https://openlibrary.org/search.json").mock(return_value=Response(200, json={"docs": [{"cover_i": 12345}]}))
     with Client() as client:
         result = lookup_openlibrary(client, None, "Dune")
-    assert result == {"poster_url": "https://covers.openlibrary.org/b/id/12345-L.jpg", "summary": None}
+    assert result == {"poster_url": "https://covers.openlibrary.org/b/id/12345-L.jpg", "summary": None, "year": None}
 
 
 @respx.mock
@@ -97,7 +97,7 @@ def test_lookup_tvdb_returns_poster_and_summary():
     )
     with Client() as client:
         result = lookup_tvdb(client, "fake-key", "Breaking Bad")
-    assert result == {"poster_url": "http://tvdb/poster.jpg", "summary": "A TV show."}
+    assert result == {"poster_url": "http://tvdb/poster.jpg", "summary": "A TV show.", "year": None}
     assert respx.calls.last.request.headers["authorization"] == "Bearer fake-key"
 
 

@@ -145,3 +145,17 @@ describe('MatchupCard summary length', () => {
     restore()
   })
 })
+
+
+describe('MatchupCard year', () => {
+  it('shows the year beside the title, so same-named titles can be told apart', () => {
+    const wrapper = mount(MatchupCard, { props: { item: { ...item, year: 2021 } } })
+    expect(wrapper.find('.title-row h3').text()).toBe('Dune2021')
+    expect(wrapper.find('.title-row .year').text()).toBe('2021')
+  })
+
+  it('shows no year when the title has none', () => {
+    const wrapper = mount(MatchupCard, { props: { item } })
+    expect(wrapper.find('.title-row .year').exists()).toBe(false)
+  })
+})

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { get } from '../api/client'
+import { titleWithYear } from '../composables/titleWithYear'
 import { useCollectionsStore } from '../stores/collections'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -60,7 +61,7 @@ const shown = computed(() => {
   const needle = filter.value.trim().toLowerCase()
   if (!needle) return entries.value
   return entries.value.filter(
-    (e) => e.title.toLowerCase().includes(needle) || e.tags.some((t) => t.toLowerCase().includes(needle)),
+    (e) => titleWithYear(e).toLowerCase().includes(needle) || e.tags.some((t) => t.toLowerCase().includes(needle)),
   )
 })
 
@@ -147,7 +148,7 @@ async function submit() {
           @click="toggle(entry.id)"
         >
           <span class="rank">{{ entry.rank ?? '–' }}</span>
-          <span class="title">{{ entry.title }}</span>
+          <span class="title">{{ titleWithYear(entry) }}</span>
           <span v-if="entry.rank === null" class="skipped">skipped</span>
         </UiButton>
       </li>

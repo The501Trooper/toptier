@@ -112,3 +112,18 @@ describe('LeaderboardTierRow', () => {
     expect(wrapper.find('.poster-thumb-placeholder').text()).toBe('Dead')
   })
 })
+
+
+describe('year display', () => {
+  it('shows the year after the title in a list row', () => {
+    const wrapper = mount(LeaderboardListRow, { props: { entry: makeEntry({ year: 1984 }), rank: 1 } })
+    expect(wrapper.find('.title .year').text()).toBe('1984')
+  })
+
+  it('names the year in a tier row placeholder', () => {
+    const wrapper = mount(LeaderboardTierRow, {
+      props: { tierLetter: 'B', entries: [makeEntry({ year: 1984 })] },
+    })
+    expect(wrapper.find('.poster-thumb-placeholder').text()).toBe('Dune (1984)')
+  })
+})

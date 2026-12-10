@@ -14,10 +14,15 @@ export function disconnect() {
   return del('/integrations/steam/connection')
 }
 
-export function importLibrary(collectionId, minPlaytimeMinutes = 0, enrichSummaries = false) {
+export function importLibrary(collectionId, minPlaytimeMinutes = 0, enrichSummaries = false, skipUnplayed = false) {
   return post('/ingest/steam', {
     collection_id: collectionId,
     min_playtime_minutes: minPlaytimeMinutes,
     enrich_summaries: enrichSummaries,
+    skip_unplayed: skipUnplayed,
   })
+}
+
+export function syncPlayed() {
+  return post('/ingest/steam/sync')
 }

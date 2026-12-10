@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { name: 'leaderboard', label: 'Leaderboard' },
   { name: 'import', label: 'Import' },
   { name: 'collections', label: 'Collections' },
+  { name: 'settings', label: 'Settings' },
 ]
 
 async function handleLogout() {

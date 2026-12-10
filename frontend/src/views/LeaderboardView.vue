@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 
-import { get, patch } from '../api/client'
+import { get, patch, post } from '../api/client'
 import * as collectionsApi from '../api/collections'
 import CollectionPicker from '../components/CollectionPicker.vue'
 import LeaderboardListRow from '../components/LeaderboardListRow.vue'
@@ -9,6 +9,7 @@ import NoCollectionsNotice from '../components/NoCollectionsNotice.vue'
 import SkippedTile from '../components/SkippedTile.vue'
 import LeaderboardTierRow from '../components/LeaderboardTierRow.vue'
 import TagFilterChip from '../components/TagFilterChip.vue'
+import { useDragReorder } from '../composables/useDragReorder'
 import { useCollectionsStore } from '../stores/collections'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -21,6 +22,8 @@ const notExperienced = ref([])
 const tag = ref(null)
 const view = ref('tiers')
 const resetting = ref(false)
+const moving = ref(false)
+const listEl = ref(null)
 const error = ref('')
 
 // "Not interacted with" is jargon; say what the collection actually holds.
@@ -100,6 +103,50 @@ async function markExperienced(itemId) {
   await load()
 }
 
+// The server answers a move with the whole updated board, so the list is
+// replaced rather than patched locally.
+async function rearrange(path, body, failure) {
+  moving.value = true
+  error.value = ''
+  try {
+    const board = await post(path, { collection_id: collections.selectedId, tag: tag.value, ...body })
+    ranked.value = board?.ranked ?? []
+    notExperienced.value = board?.not_experienced ?? []
+  } catch (err) {
+    error.value = err.body?.detail || failure
+  } finally {
+    moving.value = false
+  }
+}
+
+function moveEntry(fromIndex, position) {
+  const entry = ranked.value[fromIndex]
+  if (!entry || position < 0 || position >= ranked.value.length || position === fromIndex) return
+  // Shown in its new place straight away; the server's board replaces this
+  // moments later with the real scores.
+  const reordered = ranked.value.filter((_, i) => i !== fromIndex)
+  reordered.splice(position, 0, entry)
+  ranked.value = reordered
+  rearrange('/leaderboard/move', { media_item_id: entry.id, position }, 'Could not move that title.')
+}
+
+const drag = useDragReorder({
+  rows: () => Array.from(listEl.value?.querySelectorAll('.list-row') ?? []),
+  onDrop: moveEntry,
+})
+
+function rowClasses(index) {
+  const gap = drag.indicatorGap()
+  return {
+    dragging: drag.dragIndex.value === index,
+    'drop-before': gap === index,
+    'drop-after': gap === ranked.value.length && index === ranked.value.length - 1,
+  }
+}
+
+const unpinEntry = (entry) =>
+  rearrange('/leaderboard/unpin', { media_item_id: entry.id }, 'Could not reset that title.')
+
 function exportUrl(format) {
   const params = new URLSearchParams({ format, collection_id: collections.selectedId })
   if (tag.value) params.set('tag', tag.value)
@@ -162,12 +209,21 @@ onMounted(async () => {
       </section>
     </div>
 
-    <div v-else class="list-rows">
+    <div v-else ref="listEl" class="list-rows">
+      <p v-if="ranked.length > 1" class="reorder-hint">
+        Drag a title to move it by hand. Moved titles are marked, with the matchup score in brackets.
+      </p>
       <LeaderboardListRow
         v-for="(entry, index) in ranked"
         :key="entry.id"
         :entry="entry"
         :rank="index + 1"
+        :reorderable="ranked.length > 1"
+        :busy="moving"
+        :class="rowClasses(index)"
+        @pointerdown="(event) => !moving && drag.press(event, index)"
+        @nudge="(step) => moveEntry(index, index + step)"
+        @unpin="unpinEntry(entry)"
       />
     </div>
   </div>
@@ -204,6 +260,12 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.reorder-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
 }
 
 .not-experienced-toggle {

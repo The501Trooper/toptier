@@ -123,7 +123,7 @@ def test_plex_import_only_adds_matching_media_type_to_collection(auth_client, ma
 
 
 @respx.mock
-def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatch, make_collection):
+def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatch, make_collection, session):
     from app.config import get_settings
 
     movies = make_collection("Movies", "movie")
@@ -140,6 +140,13 @@ def test_connector_data_is_not_overwritten_by_enrichment(auth_client, monkeypatc
 
     # Plex already supplies a poster_url and summary, so the TMDb mock above
     # must never be consulted for this item.
-    assert inception["poster_url"] == "https://plex.example:32400/library/metadata/1/thumb?X-Plex-Token=tok"
+    from sqlmodel import select
+
+    from app.models import MediaItem
+
+    stored = session.exec(select(MediaItem).where(MediaItem.title == "Inception")).one()
+    assert stored.poster_url == "https://plex.example:32400/library/metadata/1/thumb"
+    # The browser is only ever given the cached copy's address.
+    assert inception["poster_url"].startswith(f"/api/media/{stored.id}/poster?v=")
     assert "heist" in inception["summary"]
     get_settings.cache_clear()

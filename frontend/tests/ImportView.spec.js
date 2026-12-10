@@ -252,8 +252,51 @@ describe('ImportView — Steam', () => {
       collection_id: 1,
       min_playtime_minutes: 30,
       enrich_summaries: false,
+      skip_unplayed: false,
     })
     expect(wrapper.text()).toContain('Imported 2 games from Steam.')
+  })
+
+  it('can ask the import to skip unplayed games', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.find('.steam-skip-unplayed').setValue(true)
+    global.fetch = connectedFetch({ '/ingest/steam': [] })
+    await wrapper.find('.steam-import-button').trigger('click')
+    await flushPromises()
+
+    const call = global.fetch.mock.calls.find(([url]) => String(url).includes('/ingest/steam'))
+    expect(JSON.parse(call[1].body).skip_unplayed).toBe(true)
+  })
+
+  it('syncs played status and names the games brought back', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = connectedFetch({ '/ingest/steam/sync': { unskipped: ['Hades', 'Celeste'] } })
+    await wrapper.find('.steam-sync-button').trigger('click')
+    await flushPromises()
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/ingest/steam/sync'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(wrapper.text()).toContain('2 titles played since, now back in the rankings: Hades, Celeste.')
+  })
+
+  it('says so when a sync finds nothing new', async () => {
+    global.fetch = connectedFetch()
+    const wrapper = mountView()
+    await flushPromises()
+
+    global.fetch = connectedFetch({ '/ingest/steam/sync': { unskipped: [] } })
+    await wrapper.find('.steam-sync-button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Nothing new played since the last sync.')
   })
 
   it('surfaces the private-profile message rather than reporting zero games', async () => {

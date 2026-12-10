@@ -22,6 +22,7 @@ BACKUP_VERSION = 1
 class BackupMedia(BaseModel):
     title: str
     media_type: MediaType
+    year: int | None = None
     source: MediaSource
     poster_url: str | None = None
     summary: str | None = None
@@ -34,6 +35,7 @@ class BackupItem(BaseModel):
     elo_rating: float = 1500.0
     match_count: int = Field(default=0, ge=0)
     not_experienced: bool = False
+    manual_rating: float | None = None
 
 
 class BackupCollection(BaseModel):
@@ -79,6 +81,7 @@ def build_backup(session: Session, user_id: int) -> dict:
                         elo_rating=stats.elo_rating,
                         match_count=stats.match_count,
                         not_experienced=stats.not_experienced,
+                        manual_rating=stats.manual_rating,
                     )
                     for stats, item in rows
                 ],
@@ -142,6 +145,7 @@ def _find_or_create_media(session: Session, media: BackupMedia) -> MediaItem:
             MediaItem.title == media.title,
             MediaItem.media_type == media.media_type,
             MediaItem.source == media.source,
+            MediaItem.year == media.year if media.year is not None else MediaItem.year.is_(None),
         )
     ).first()
     if existing is not None:
@@ -190,6 +194,7 @@ def restore_backup(session: Session, user_id: int, backup: Backup) -> dict:
                         elo_rating=backup_item.elo_rating,
                         match_count=backup_item.match_count,
                         not_experienced=backup_item.not_experienced,
+                        manual_rating=backup_item.manual_rating,
                     )
                 )
                 item_count += 1

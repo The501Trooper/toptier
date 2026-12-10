@@ -117,3 +117,10 @@ button:focus-visible {
 a {
   color: var(--accent-text);
 }
+
+/* Set while a list row is being dragged, so the drag doesn't select text on
+   the way and the cursor stays a grab hand off the row. */
+body.is-reordering {
+  user-select: none;
+  cursor: grabbing;
+}
