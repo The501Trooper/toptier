@@ -14,7 +14,7 @@ import { useCollectionsStore } from '../stores/collections'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 
-const TIER_ORDER = ['S', 'A', 'B', 'C']
+const TIER_ORDER = ['S', 'A', 'B', 'C', 'D']
 
 const collections = useCollectionsStore()
 const ranked = ref([])

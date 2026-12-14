@@ -59,6 +59,25 @@ describe('LeaderboardView', () => {
     expect(wrapper.find('.skipped-section').exists()).toBe(true)
   })
 
+  it('shows a D tier row for titles rated below 1200', async () => {
+    const withD = {
+      ranked: [
+        ...board.ranked,
+        { id: 4, title: 'Cats', media_type: 'movie', poster_url: null, elo_rating: 1100, match_count: 9, tier: 'D', tags: [] },
+      ],
+      not_experienced: [],
+    }
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('/collections')) return Promise.resolve(jsonResponse(collectionsList))
+      return Promise.resolve(jsonResponse(withD))
+    })
+    const wrapper = mountWithPinia()
+    await flushPromises()
+
+    const letters = wrapper.findAllComponents({ name: 'LeaderboardTierRow' }).map((row) => row.props('tierLetter'))
+    expect(letters).toEqual(['S', 'B', 'D'])
+  })
+
   it('switches to list view and renders LeaderboardListRow instead, with no skipped tier', async () => {
     const wrapper = mountWithPinia()
     await flushPromises()

@@ -70,7 +70,17 @@ describe('LeaderboardTierRow', () => {
     const wrapper = mount(LeaderboardTierRow, { props: { tierLetter: 'S', entries } })
 
     expect(wrapper.find('.tier-letter').text()).toBe('S')
-    expect(wrapper.find('.tier-floor').text()).toBe('2400+')
+    expect(wrapper.find('.tier-floor').text()).toBe('>1800')
+  })
+
+  it('labels every tier with the bands the backend actually uses (tier.py)', () => {
+    const floors = Object.fromEntries(
+      ['S', 'A', 'B', 'C', 'D'].map((letter) => [
+        letter,
+        mount(LeaderboardTierRow, { props: { tierLetter: letter, entries } }).find('.tier-floor').text(),
+      ]),
+    )
+    expect(floors).toEqual({ S: '>1800', A: '1600+', B: '1400+', C: '1200+', D: '<1200' })
   })
 
   it('badges the top three of the S tier only', () => {

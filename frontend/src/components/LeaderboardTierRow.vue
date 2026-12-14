@@ -3,7 +3,8 @@ import { usePosterFallback } from '../composables/usePosterFallback'
 import { titleWithYear } from '../composables/titleWithYear'
 import MovedIcon from './MovedIcon.vue'
 
-const TIER_FLOORS = { S: '2400+', A: '2100+', B: '1800+', C: '<1800' }
+// Must match backend/app/tier.py.
+const TIER_FLOORS = { S: '>1800', A: '1600+', B: '1400+', C: '1200+', D: '<1200' }
 
 defineProps({
   tierLetter: { type: String, default: null },
@@ -84,6 +85,10 @@ const { showPoster, markFailed } = usePosterFallback()
 .tier-label.tier-c {
   background: color-mix(in srgb, var(--tier-c) 16%, transparent);
   color: var(--tier-c);
+}
+.tier-label.tier-d {
+  background: color-mix(in srgb, var(--tier-d) 16%, transparent);
+  color: var(--tier-d);
 }
 
 .tier-row.danger .tier-label {
