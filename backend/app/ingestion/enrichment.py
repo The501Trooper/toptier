@@ -9,7 +9,7 @@ from app.models import MediaItem
 
 PROVIDER_CHAINS = {
     "movie": [("tmdb_api_key", providers.lookup_tmdb), ("omdb_api_key", providers.lookup_omdb)],
-    "tv": [("tmdb_api_key", providers.lookup_tmdb), ("tvdb_api_key", providers.lookup_tvdb)],
+    "tv": [("tmdb_api_key", providers.lookup_tmdb_tv), ("tvdb_api_key", providers.lookup_tvdb)],
     "game": [("steamgriddb_api_key", providers.lookup_steamgriddb), ("rawg_api_key", providers.lookup_rawg)],
     "book": [(None, providers.lookup_openlibrary)],
 }

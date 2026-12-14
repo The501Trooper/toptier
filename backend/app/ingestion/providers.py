@@ -25,6 +25,21 @@ def lookup_tmdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
     }
 
 
+def lookup_tmdb_tv(client: httpx.Client, api_key: str, title: str) -> dict | None:
+    """TMDB's TV search. The movie search answers a show's name with whatever
+    film shares it, and TV results use name/first_air_date, not title/release_date."""
+    data = _safe_get(client, "https://api.themoviedb.org/3/search/tv", {"api_key": api_key, "query": title})
+    if not data or not data.get("results"):
+        return None
+    result = data["results"][0]
+    poster_path = result.get("poster_path")
+    return {
+        "poster_url": f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else None,
+        "summary": result.get("overview"),
+        "year": parse_year(result.get("first_air_date")),
+    }
+
+
 def lookup_omdb(client: httpx.Client, api_key: str, title: str) -> dict | None:
     data = _safe_get(client, "https://www.omdbapi.com/", {"apikey": api_key, "t": title})
     if not data or data.get("Response") == "False":
