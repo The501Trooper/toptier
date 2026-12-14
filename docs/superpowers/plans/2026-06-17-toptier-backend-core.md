@@ -1,8 +1,8 @@
-# MediaRanker Backend Core & Matchmaking Implementation Plan
+# TopTier Backend Core & Matchmaking Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Stand up the FastAPI backend for MediaRanker: auth, the shared media catalog, the Elo/smart-pairing matchup engine (with session resume and "not experienced" handling), the leaderboard, and exports. No ingestion connectors, no frontend, no Docker yet — those are separate plans.
+**Goal:** Stand up the FastAPI backend for TopTier: auth, the shared media catalog, the Elo/smart-pairing matchup engine (with session resume and "not experienced" handling), the leaderboard, and exports. No ingestion connectors, no frontend, no Docker yet — those are separate plans.
 
 **Architecture:** FastAPI (async-capable, sync handlers using `Session` per request) + SQLModel over SQLite (Postgres-ready via `DATABASE_URL`). JWT stored in an httponly cookie. Stateless "current pair" matchup model persisted on `ActiveSession`. Pure-function modules (`elo.py`, `pairing.py`, `tier.py`, `export.py`) hold the logic that needs the heaviest unit testing; routers stay thin and call into them.
 
@@ -110,7 +110,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = "sqlite:///./mediaranker.db"
+    database_url: str = "sqlite:///./toptier.db"
     jwt_secret: str = "dev-secret-change-me"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 10080
@@ -158,7 +158,7 @@ from app.config import get_settings
 from app.db import create_db_and_tables
 
 settings = get_settings()
-app = FastAPI(title="MediaRanker")
+app = FastAPI(title="TopTier")
 
 app.add_middleware(
     CORSMiddleware,

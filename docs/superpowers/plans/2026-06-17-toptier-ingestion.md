@@ -1,8 +1,8 @@
-# MediaRanker Ingestion Layer Implementation Plan
+# TopTier Ingestion Layer Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add the three mock connector endpoints (Plex/Steam/Trakt), the file parser endpoint (JSON/YAML/TXT), and the best-effort metadata enrichment waterfall, on top of the backend built in `2026-06-17-mediaranker-backend-core.md`.
+**Goal:** Add the three mock connector endpoints (Plex/Steam/Trakt), the file parser endpoint (JSON/YAML/TXT), and the best-effort metadata enrichment waterfall, on top of the backend built in `2026-06-17-toptier-backend-core.md`.
 
 **Architecture:** An `app/ingestion/` package holds connector fixtures + mappers, the file parsers, and the provider waterfall, all as pure/testable functions. A shared `upsert_media_item` helper (keyed on `title` + `media_type` + `source`) is used by every ingestion path so re-running an import doesn't duplicate rows. `enrich_missing_metadata` runs after every ingestion path and only fills `poster_url`/`summary` if they're still null — connector-native data always wins.
 
@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- This plan assumes `2026-06-17-mediaranker-backend-core.md` is fully implemented and its test suite passes.
+- This plan assumes `2026-06-17-toptier-backend-core.md` is fully implemented and its test suite passes.
 - Upsert key is always `(title, media_type, source)`.
 - Enrichment never overwrites a field the source already populated — only fills nulls.
 - Provider waterfall: movie → TMDb → OMDb; tv → TMDb → TVDb; game → SteamGridDB → RAWG; book → Open Library (no key). A provider is skipped if its API key env var isn't set; Open Library needs no key.

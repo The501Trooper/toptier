@@ -1,7 +1,7 @@
-# MediaRanker — UI Consistency Design
+# TopTier — UI Consistency Design
 
 Date: 2026-09-18
-Follows: `2026-06-28-mediaranker-wireframe-redesign-design.md` (the wireframe
+Follows: `2026-06-28-toptier-wireframe-redesign-design.md` (the wireframe
 redesign this spec repairs the drift from) and `2026-06-28-collections-design.md`
 (the work that introduced most of that drift).
 

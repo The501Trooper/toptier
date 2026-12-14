@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the drifted, per-view CSS in the MediaRanker frontend with a shared UI primitive layer, and add an automated guardrail so future drift fails the build.
+**Goal:** Replace the drifted, per-view CSS in the TopTier frontend with a shared UI primitive layer, and add an automated guardrail so future drift fails the build.
 
 **Architecture:** Two cooperating layers. A base element layer in `tokens.css` styles bare `button`/`input`/`select`/`a` so classless elements degrade to on-brand instead of native. A `src/ui/` primitive layer (`UiButton`, `UiSelect`, `UiInput`, `UiCard`, plus the orphaned `SegmentedControl`) handles anything with variants. Vue scoped CSS compiles to specificity (0,2,0) and always beats the base layer's (0,0,1), so component styles win and the base layer acts only as a floor.
 

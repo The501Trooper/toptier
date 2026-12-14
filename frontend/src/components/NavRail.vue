@@ -61,7 +61,7 @@ async function copyRankedList() {
   <nav class="nav-rail">
     <div class="brand">
       <BrandMark />
-      <span class="brand-name">MediaRanker</span>
+      <span class="brand-name">TopTier</span>
     </div>
 
     <div class="nav-items">

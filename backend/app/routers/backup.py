@@ -19,7 +19,7 @@ MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
 @router.get("")
 def download_backup(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    filename = f"mediaranker-backup-{user.username}-{datetime.now(UTC):%Y-%m-%d}.json"
+    filename = f"toptier-backup-{user.username}-{datetime.now(UTC):%Y-%m-%d}.json"
     return JSONResponse(
         content=build_backup(session, user.id),
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -38,5 +38,5 @@ async def upload_backup(
     try:
         data = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=400, detail="This file is not a MediaRanker backup") from exc
+        raise HTTPException(status_code=400, detail="This file is not a TopTier backup") from exc
     return restore_backup(session, user.id, parse_backup(data))

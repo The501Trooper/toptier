@@ -55,7 +55,7 @@ def test_backup_holds_every_collection_rating_and_title(auth_client, make_collec
     assert resp.status_code == 200
     assert "attachment" in resp.headers["content-disposition"]
     backup = resp.json()
-    assert (backup["format"], backup["version"]) == ("mediaranker-backup", 1)
+    assert (backup["format"], backup["version"]) == ("toptier-backup", 1)
     by_name = {c["name"]: c for c in backup["collections"]}
     assert by_name["Marvel"]["parent_key"] == by_name["Movies"]["key"]
     items = {i["media"]["title"]: i for i in by_name["Movies"]["items"]}
@@ -124,7 +124,7 @@ def test_restore_never_overwrites_and_names_copies_apart(auth_client, make_colle
 def test_restore_rejects_a_file_that_is_not_a_backup(auth_client):
     assert _restore(auth_client, b"not json at all").status_code == 400
     assert _restore(auth_client, [{"title": "Dune"}]).status_code == 400
-    assert _restore(auth_client, {"format": "mediaranker-backup", "version": 99, "collections": []}).status_code == 400
+    assert _restore(auth_client, {"format": "toptier-backup", "version": 99, "collections": []}).status_code == 400
 
 
 def test_a_damaged_backup_restores_nothing(auth_client, make_collection, session):
@@ -140,7 +140,7 @@ def test_a_damaged_backup_restores_nothing(auth_client, make_collection, session
 def test_restore_survives_a_parent_listed_after_its_child(auth_client):
     item = {"media": {"title": "Dune", "media_type": "movie", "source": "manual"}, "elo_rating": 1600}
     backup = {
-        "format": "mediaranker-backup",
+        "format": "toptier-backup",
         "version": 1,
         "collections": [
             {"key": 2, "name": "Villeneuve", "media_type": "movie", "parent_key": 1, "items": [item]},
@@ -156,7 +156,7 @@ def test_restore_survives_a_parent_listed_after_its_child(auth_client):
 
 def test_backup_requires_auth(client):
     assert client.get("/api/backup").status_code == 401
-    assert _restore(client, {"format": "mediaranker-backup", "version": 1, "collections": []}).status_code == 401
+    assert _restore(client, {"format": "toptier-backup", "version": 1, "collections": []}).status_code == 401
 
 
 def test_backup_round_trips_years_and_keeps_doubles_apart(auth_client, client, session):
@@ -174,3 +174,20 @@ def test_backup_round_trips_years_and_keeps_doubles_apart(auth_client, client, s
     restored = client.get("/api/collections").json()[0]["id"]
     board = client.get(f"/api/leaderboard?collection_id={restored}").json()
     assert sorted(e["year"] for e in board["ranked"]) == [1984, 2021]
+
+
+def test_backups_made_before_the_rename_still_restore(auth_client):
+    # The app was called MediaRanker; backups downloaded then say so.
+    item = {"media": {"title": "Dune", "media_type": "movie", "source": "manual"}, "elo_rating": 1600}
+    legacy = {
+        "format": "mediaranker-backup",
+        "version": 1,
+        "collections": [{"key": 1, "name": "Movies", "media_type": "movie", "items": [item]}],
+    }
+
+    assert _restore(auth_client, legacy).status_code == 200
+    assert "Movies" in {c["name"] for c in auth_client.get("/api/collections").json()}
+
+
+def test_new_backups_are_labelled_toptier(auth_client):
+    assert auth_client.get("/api/backup").json()["format"] == "toptier-backup"

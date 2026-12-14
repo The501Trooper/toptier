@@ -15,7 +15,9 @@ from sqlmodel import Session, select
 
 from app.models import Collection, CollectionItem, MediaItem, MediaSource, MediaType
 
-BACKUP_FORMAT = "mediaranker-backup"
+BACKUP_FORMAT = "toptier-backup"
+# The app was called MediaRanker before; backups downloaded then still restore.
+ACCEPTED_FORMATS = {BACKUP_FORMAT, "mediaranker-backup"}
 BACKUP_VERSION = 1
 
 
@@ -92,8 +94,8 @@ def build_backup(session: Session, user_id: int) -> dict:
 
 
 def parse_backup(raw: object) -> Backup:
-    if not isinstance(raw, dict) or raw.get("format") != BACKUP_FORMAT:
-        raise HTTPException(status_code=400, detail="This file is not a MediaRanker backup")
+    if not isinstance(raw, dict) or raw.get("format") not in ACCEPTED_FORMATS:
+        raise HTTPException(status_code=400, detail="This file is not a TopTier backup")
     if raw.get("version") != BACKUP_VERSION:
         raise HTTPException(status_code=400, detail=f"Unsupported backup version: {raw.get('version')}")
     try:

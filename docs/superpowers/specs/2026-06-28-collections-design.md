@@ -2,7 +2,7 @@
 
 ## Problem
 
-MediaRanker currently keeps one flat, shared `MediaItem` catalog per media type, with a single rating (`UserMediaStats`) per user per item. There's no way to rank different subsets of a library independently — e.g. "all my Plex movies" vs. a small curated list — without them sharing the same Elo pool.
+TopTier currently keeps one flat, shared `MediaItem` catalog per media type, with a single rating (`UserMediaStats`) per user per item. There's no way to rank different subsets of a library independently — e.g. "all my Plex movies" vs. a small curated list — without them sharing the same Elo pool.
 
 ## Goals
 

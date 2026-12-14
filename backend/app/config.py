@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = "sqlite:///./mediaranker.db"
+    database_url: str = "sqlite:///./toptier.db"
     poster_cache_dir: str = "./poster-cache"
     jwt_secret: str = "dev-secret-change-me"
     jwt_algorithm: str = "HS256"

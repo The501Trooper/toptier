@@ -27,7 +27,7 @@ from app.routers import (
 )
 
 settings = get_settings()
-app = FastAPI(title="MediaRanker")
+app = FastAPI(title="TopTier")
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,7 +1,7 @@
-# MediaRanker — Design Spec
+# TopTier — Design Spec
 
 Date: 2026-06-17
-Source: `Initial.md`
+Source: `docs/initial-prompt.md`
 
 ## 1. Overview
 

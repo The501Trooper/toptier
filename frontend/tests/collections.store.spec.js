@@ -133,8 +133,20 @@ describe('useCollectionsStore', () => {
       expect(reloaded.selectedId).toBe(2)
     })
 
+    it('keeps a selection remembered before the rename, under the new key', async () => {
+      localStorage.setItem('mediaranker.selectedCollectionId', '2')
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
+      const store = useCollectionsStore()
+
+      await store.load()
+
+      expect(store.selectedId).toBe(2)
+      expect(localStorage.getItem('toptier.selectedCollectionId')).toBe('2')
+      expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBeNull()
+    })
+
     it('falls back to the first collection when the remembered one is gone', async () => {
-      localStorage.setItem('mediaranker.selectedCollectionId', '99')
+      localStorage.setItem('toptier.selectedCollectionId', '99')
       global.fetch = vi.fn().mockResolvedValue(jsonResponse(collectionsList))
       const store = useCollectionsStore()
 
@@ -170,7 +182,7 @@ describe('useCollectionsStore', () => {
       global.fetch = vi.fn().mockResolvedValue(jsonResponse(created))
       await store.create('Books', 'book')
 
-      expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBe('7')
+      expect(localStorage.getItem('toptier.selectedCollectionId')).toBe('7')
     })
 
     it('forgets a collection that gets deleted', async () => {
@@ -184,7 +196,7 @@ describe('useCollectionsStore', () => {
 
       // Otherwise the next reload restores a selection pointing at a
       // collection the user just destroyed.
-      expect(localStorage.getItem('mediaranker.selectedCollectionId')).toBe('2')
+      expect(localStorage.getItem('toptier.selectedCollectionId')).toBe('2')
     })
   })
 

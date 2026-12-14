@@ -1,4 +1,4 @@
-# MediaRanker — Repair Backlog
+# TopTier — Repair Backlog
 
 Open work found while testing the running app in a browser on 2026-09-18.
 Each entry records the symptom, the root cause, where it lives, and a

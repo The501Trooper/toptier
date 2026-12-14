@@ -1,6 +1,6 @@
 System Prompt for Claude Code: Media Comparison Engine Initialization
 
-Act as an expert full-stack engineer. Build a self-hosted, multi-user media ranking engine called "MediaRanker". The application allows users to curate lists of Movies, TV Shows, Video Games, and Books, ranking them using a pairwise (A vs B) Elo matching system.
+Act as an expert full-stack engineer. Build a self-hosted, multi-user media ranking engine called "TopTier". The application allows users to curate lists of Movies, TV Shows, Video Games, and Books, ranking them using a pairwise (A vs B) Elo matching system.
 
 ### 1. Technology Stack
 - Backend: Python FastAPI (Asynchronous, clean Type hints, SQLModel or SQLAlchemy)

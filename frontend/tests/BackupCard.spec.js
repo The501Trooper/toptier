@@ -47,12 +47,12 @@ describe('BackupCard', () => {
   })
 
   it("shows the server's reason when a file is rejected", async () => {
-    global.fetch = vi.fn(async () => jsonResponse({ detail: 'This file is not a MediaRanker backup' }, 400))
+    global.fetch = vi.fn(async () => jsonResponse({ detail: 'This file is not a TopTier backup' }, 400))
     const wrapper = mount(BackupCard, { global: { plugins: [createPinia()] } })
 
     await chooseFile(wrapper, new File(['nope'], 'notes.json'))
     await flushPromises()
 
-    expect(wrapper.find('.error').text()).toBe('This file is not a MediaRanker backup')
+    expect(wrapper.find('.error').text()).toBe('This file is not a TopTier backup')
   })
 })

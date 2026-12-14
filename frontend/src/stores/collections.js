@@ -2,14 +2,24 @@ import { defineStore } from 'pinia'
 
 import * as collectionsApi from '../api/collections'
 
-const SELECTED_KEY = 'mediaranker.selectedCollectionId'
+const SELECTED_KEY = 'toptier.selectedCollectionId'
+// Where the selection was kept while the app was called MediaRanker.
+const LEGACY_SELECTED_KEY = 'mediaranker.selectedCollectionId'
 
 // Storage is absent in some embedded webviews and throws when site data is
 // blocked, so every access is guarded — remembering the selection is a
 // convenience and must never be able to break loading the app.
 function readStoredSelection() {
   try {
-    const raw = globalThis.localStorage?.getItem(SELECTED_KEY)
+    const storage = globalThis.localStorage
+    let raw = storage?.getItem(SELECTED_KEY) ?? null
+    if (raw === null) {
+      raw = storage?.getItem(LEGACY_SELECTED_KEY) ?? null
+      if (raw !== null) {
+        storage.setItem(SELECTED_KEY, raw)
+        storage.removeItem(LEGACY_SELECTED_KEY)
+      }
+    }
     const id = Number(raw)
     return raw !== null && Number.isFinite(id) ? id : null
   } catch {

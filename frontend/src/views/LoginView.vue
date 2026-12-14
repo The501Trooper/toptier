@@ -35,7 +35,7 @@ async function submit() {
     <div class="login-card">
       <div class="brand">
         <BrandMark />
-        <span class="brand-name">MediaRanker</span>
+        <span class="brand-name">TopTier</span>
       </div>
       <p class="caption">self-hosted · no account needed</p>
       <h2>{{ mode === 'login' ? 'Log in' : 'Register' }}</h2>

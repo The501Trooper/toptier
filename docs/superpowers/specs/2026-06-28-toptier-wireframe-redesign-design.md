@@ -1,7 +1,7 @@
-# MediaRanker — Wireframe Visual Redesign Spec
+# TopTier — Wireframe Visual Redesign Spec
 
 Date: 2026-06-28
-Source: `design_handoff_mediaranker/README.md` (Claude-design wireframe handoff, screens 01–06), reconciled against the existing implementation from `2026-06-17-mediaranker-design.md`.
+Source: `design_handoff_toptier/README.md` (Claude-design wireframe handoff, screens 01–06), reconciled against the existing implementation from `2026-06-17-toptier-design.md`.
 
 ## 1. Overview
 
