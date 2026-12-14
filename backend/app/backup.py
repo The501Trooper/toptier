@@ -7,7 +7,7 @@ they hold access tokens, and a backup file is the kind of thing that gets
 copied around.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
@@ -87,7 +87,7 @@ def build_backup(session: Session, user_id: int) -> dict:
                 ],
             )
         )
-    backup = Backup(format=BACKUP_FORMAT, version=BACKUP_VERSION, exported_at=datetime.utcnow(), collections=out)
+    backup = Backup(format=BACKUP_FORMAT, version=BACKUP_VERSION, exported_at=datetime.now(UTC), collections=out)
     return backup.model_dump(mode="json")
 
 

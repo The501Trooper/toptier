@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
@@ -19,7 +19,7 @@ MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
 @router.get("")
 def download_backup(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    filename = f"mediaranker-backup-{user.username}-{datetime.utcnow():%Y-%m-%d}.json"
+    filename = f"mediaranker-backup-{user.username}-{datetime.now(UTC):%Y-%m-%d}.json"
     return JSONResponse(
         content=build_backup(session, user.id),
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},

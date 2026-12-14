@@ -1,9 +1,15 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Optional
 
 from sqlalchemy import Column, JSON, UniqueConstraint
 from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    """Timezone-aware now. SQLModel 0.0.50+ refuses naive datetimes; SQLite
+    still stores the value as UTC without an offset, as before."""
+    return datetime.now(UTC)
 
 
 class MediaType(str, Enum):
@@ -25,7 +31,7 @@ class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     username: str = Field(unique=True, index=True)
     password_hash: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class MediaItem(SQLModel, table=True):
@@ -40,7 +46,7 @@ class MediaItem(SQLModel, table=True):
     source: MediaSource
     tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     external_ids: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class Collection(SQLModel, table=True):
@@ -51,7 +57,7 @@ class Collection(SQLModel, table=True):
     # Set on a sub-collection: one built from a subset of another collection's
     # titles, whose order can later be merged back into that parent.
     parent_id: Optional[int] = Field(default=None, foreign_key="collection.id", index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class CollectionItem(SQLModel, table=True):
@@ -78,7 +84,7 @@ class PlexConnection(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", unique=True, index=True)
     server_url: str
     token: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class SteamConnection(SQLModel, table=True):
@@ -90,7 +96,7 @@ class SteamConnection(SQLModel, table=True):
     profile_input: Optional[str] = None
     # Optional per-user override; falls back to the server's STEAM_API_KEY.
     api_key: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class ActiveSession(SQLModel, table=True):
@@ -105,4 +111,4 @@ class ActiveSession(SQLModel, table=True):
     # each touched item's stats. One deep on purpose; it exists to take back a
     # misclick, not to replay a history.
     last_result: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
