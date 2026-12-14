@@ -55,6 +55,10 @@ def public_poster_url(media_item_id: int, poster_url: str | None) -> str | None:
     each version of a poster its own URL, so the browser may cache it forever."""
     if not poster_url:
         return None
+    if poster_url.startswith("data:"):
+        # Inline images need no fetching and carry no token; the cache can only
+        # fetch http(s), so routing these through it would just break them.
+        return poster_url
     return f"/api/media/{media_item_id}/poster?v={url_hash(poster_url)[:8]}"
 
 

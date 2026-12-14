@@ -61,6 +61,22 @@ def test_api_responses_point_at_the_cache_not_the_source(auth_client, make_colle
     assert expected.startswith(f"/api/media/{created['id']}/poster?v=")
 
 
+def test_inline_data_posters_are_passed_through(auth_client, make_collection):
+    # A data: URI needs no fetching and carries no token, and the cache can't
+    # fetch it anyway, so routing it through the cache only broke the image.
+    inline = "data:image/png;base64,iVBORw0KGgo="
+    collection = make_collection("Movies", "movie")
+    created = auth_client.post(
+        "/api/media",
+        json={"title": "Dune", "media_type": "movie", "collection_id": collection, "poster_url": inline, "tags": []},
+    ).json()
+
+    board = auth_client.get(f"/api/leaderboard?collection_id={collection}").json()
+
+    assert created["poster_url"] == inline
+    assert board["ranked"][0]["poster_url"] == inline
+
+
 @respx.mock
 def test_plex_posters_get_the_token_server_side(auth_client, session):
     user = _user(session)

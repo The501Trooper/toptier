@@ -19,7 +19,12 @@ const BOTTOM_NAV_MOBILE = 58
 
 async function gotoMatchup(page) {
   await page.goto('/')
-  await expect(page.locator('.matchup-card').first()).toBeVisible()
+  // The first test runs against a freshly started stack, where the first
+  // matchup can take longer than the default 5s to arrive.
+  await expect(page.locator('.matchup-card').first()).toBeVisible({ timeout: 15_000 })
+  // The poster must be the real image, settled, before anything measures it:
+  // a poster that fails swaps to the placeholder and detaches mid-measurement.
+  await expect(page.locator('.matchup-card .poster').first()).toBeVisible()
 }
 
 test.describe('matchup layout', () => {
