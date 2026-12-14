@@ -1,5 +1,10 @@
 .worktrees/
 
+# Local tooling and data (never publish)
+.claude/
+.superpowers/
+backups/
+
 # Backend
 backend/.venv/
 backend/__pycache__/
