@@ -180,3 +180,44 @@ def test_changing_the_tag_filter_forgets_the_undo(auth_client, make_collection):
     auth_client.get("/api/matchup", params={"collection_id": collection_id, "tag": "scifi"})
     resp = auth_client.post("/api/matchup/undo", params={"collection_id": collection_id})
     assert resp.status_code == 409
+
+
+def test_a_concurrent_first_request_reuses_the_session_it_lost_the_race_to(session, auth_client, make_collection):
+    # Two tabs (or two e2e workers) opening the matchup at once both see no
+    # session and both insert one; the unique constraint rejects the second.
+    # That request must pick up the winner's row, not fail with a 500.
+    from sqlmodel import select
+
+    from app.models import ActiveSession, User
+    from app.routers.matchup import _get_or_create_session
+
+    collection_id = make_collection("Movies", "movie")
+    user = session.exec(select(User)).first()
+    winner = ActiveSession(user_id=user.id, collection_id=collection_id)
+    session.add(winner)
+    session.commit()
+
+    real_exec = session.exec
+    calls = {"n": 0}
+
+    class _Missed:
+        def first(self):
+            return None
+
+    def exec_that_misses_once(statement, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return _Missed()  # the lookup ran just before the other insert landed
+        return real_exec(statement, *args, **kwargs)
+
+    session.exec = exec_that_misses_once
+    try:
+        active = _get_or_create_session(session, user.id, collection_id)
+    finally:
+        session.exec = real_exec
+
+    assert active.id == winner.id
+    rows = session.exec(
+        select(ActiveSession).where(ActiveSession.user_id == user.id, ActiveSession.collection_id == collection_id)
+    ).all()
+    assert len(rows) == 1

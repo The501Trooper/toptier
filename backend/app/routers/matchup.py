@@ -1,6 +1,7 @@
 from typing import Union
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.collection_items import get_or_create_collection_item
@@ -15,17 +16,28 @@ from app.security import get_current_user
 router = APIRouter(prefix="/api/matchup", tags=["matchup"])
 
 
-def _get_or_create_session(session: Session, user_id: int, collection_id: int) -> ActiveSession:
-    active = session.exec(
+def _find_session(session: Session, user_id: int, collection_id: int) -> ActiveSession | None:
+    return session.exec(
         select(ActiveSession).where(
             ActiveSession.user_id == user_id, ActiveSession.collection_id == collection_id
         )
     ).first()
-    if active is None:
-        active = ActiveSession(user_id=user_id, collection_id=collection_id)
-        session.add(active)
+
+
+def _get_or_create_session(session: Session, user_id: int, collection_id: int) -> ActiveSession:
+    active = _find_session(session, user_id, collection_id)
+    if active is not None:
+        return active
+    active = ActiveSession(user_id=user_id, collection_id=collection_id)
+    session.add(active)
+    try:
         session.commit()
-        session.refresh(active)
+    except IntegrityError:
+        # A concurrent first request (a second tab) inserted the row between
+        # our lookup and our insert. Use theirs rather than failing.
+        session.rollback()
+        return _find_session(session, user_id, collection_id)
+    session.refresh(active)
     return active
 
 
